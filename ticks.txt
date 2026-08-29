@@ -1,0 +1,148 @@
+我的需求如下：
+我可以提供https://hdwlszpt.bjhddsj.cn/new-zkdn-vue/PcActivity.html网站的用户cookies，你给我一个输入框我给你输入进去，后续的网络请求都使用这个cookies，获取活动数据详情、用户列表、提交订单等接口都需要使用这个cookies。
+然后我希望你帮我写一个小程序或者web端的工具，能够实现以下功能：
+
+第一步：
+获取活动数据详情：
+https://hdwlszpt.bjhddsj.cn/hdggwh-os/content/activity/screenList?contentId=136437
+请求：get
+其中136437是动态的，支持一个输入框，让用户填入参数contentId，点击确定，返回结果如下：
+
+
+{
+    "success": true,
+    "message": "",
+    "code": 200,
+    "result": [
+        {
+            "id": "40806",
+            "name": "《戏台》8月6日（周四）14:00",
+            "activityid": "136437",
+            "date": "2026-08-06",
+            "startTime": "14:00",
+            "endTime": null,
+            "totalvotes": 200,
+            "votes": 113,
+            "minage": 0,
+            "maxage": 0,
+            "sex": 0,
+            "tg": 0,
+            "tgnum": 0,
+            "isSeat": 2,
+            "theatreId": null,
+            "status": 0,
+            "addtime": 1785738352,
+            "hmtype": "",
+            "sctype": 1,
+            "maxnum": 3,
+            "screenStatus": "yes"
+        },
+        {
+            "id": "40807",
+            "name": "《射雕英雄传：侠之大者》8月6日（周四）10:00",
+            "activityid": "136437",
+            "date": "2026-08-06",
+            "startTime": "10:00",
+            "endTime": null,
+            "totalvotes": 200,
+            "votes": 77,
+            "minage": 0,
+            "maxage": 0,
+            "sex": 0,
+            "tg": 0,
+            "tgnum": 0,
+            "isSeat": 2,
+            "theatreId": null,
+            "status": 0,
+            "addtime": 1785738464,
+            "hmtype": "",
+            "sctype": 1,
+            "maxnum": 3,
+            "screenStatus": "yes"
+        }
+    ],
+    "timestamp": 1785813687206
+}
+
+把以上的返回值使用列表的方式渲染出来，每个card选项的值就是对应的id，点击选中后，获取对应的id值，传入到获取用户接口中，获取对应的用户列表。
+
+
+
+第二步：
+获取用户接口：
+https://hdwlszpt.bjhddsj.cn/hdggwh-os/content/activity/personalList?contentId=136437&screenId=40806
+
+请求方式：GET 
+
+其中contentId和screenId都是动态参数，contentId是活动id，screenId是上一步选中的id值，返回结果如下：
+{
+    "success": true,
+    "message": "",
+    "code": 200,
+    "result": {
+        "conditions": "报名条件：本场次最多允许报名3张票 ",
+        "personalList": [
+            {
+                "id": "2839081",
+                "userid": "1145293",
+                "username": "李恒",
+                "sex": "1",
+                "tel": "15727374767",
+                "status": "1",
+                "age": "36",
+                "documentNumber": "m61b/YcTh0tbbTvcKvLXMLc/+fNUrWOiieKbQqdvYx8=",
+                "isnew": "yes",
+                "checkStatus": "yes",
+                "checkTxt": "",
+                "checkType": ""
+            },
+            {
+                "id": "2840464",
+                "userid": "1145293",
+                "username": "周莹莹",
+                "sex": "2",
+                "tel": "15727376826",
+                "status": "1",
+                "age": "38",
+                "documentNumber": "KPX/Eupp4cTswnD9PDnjA632Yp1ygs+I6sHhvxkphr4=",
+                "isnew": "yes",
+                "checkStatus": "yes",
+                "checkTxt": "",
+                "checkType": ""
+            },
+            {
+                "id": "2840465",
+                "userid": "1145293",
+                "username": "李之昂",
+                "sex": "1",
+                "tel": "15727374767",
+                "status": "1",
+                "age": "5",
+                "documentNumber": "+BJiONHqgGWpaodKsAZnJmQbceruD5UwFUnGCK6PNaY=",
+                "isnew": "yes",
+                "checkStatus": "yes",
+                "checkTxt": "",
+                "checkType": ""
+            }
+        ]
+    },
+    "timestamp": 1785813687512
+}
+第三步
+提交订单接口：
+https://hdwlszpt.bjhddsj.cn/hdggwh-os/ticket/startSeckill
+
+请求方式：post
+入参：
+{
+    "activityId": "136437",
+    "venueId": "40806",
+    "ticketNum": 3,
+    "perid": "2839081,2840464,2840465"
+}
+其中activityId是活动id，venueId是上一步选中的id值，ticketNum是选中的用户列表的长度，perid是选中的用户列表的id拼接成的字符串，返回结果的值在页面上输出出来
+
+
+
+
+以上需求使用react技术栈+angdesign组件库来实现，前端页面需要有输入框、按钮、列表渲染、卡片选择、表格渲染等功能。需要逻辑自洽，分层友好

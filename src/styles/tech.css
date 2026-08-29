@@ -1,0 +1,1337 @@
+/* ============================================================
+   文旅票务 · 浅色清爽主题
+   ============================================================ */
+
+:root {
+  --tech-bg: #f5f7fa;
+  --tech-bg-1: #ffffff;
+  --tech-bg-soft: #f9fafb;
+  --tech-line: #e4e7ed;
+  --tech-line-strong: #d1d5db;
+  --tech-cyan: #1677ff;
+  --tech-blue: #1677ff;
+  --tech-green: #52c41a;
+  --tech-red: #ff4d4f;
+  --tech-orange: #fa8c16;
+  --tech-text: #1f2937;
+  --tech-text-dim: #6b7280;
+  --tech-text-faint: #9ca3af;
+  --tech-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* ---------- 全局背景 ---------- */
+html,
+body,
+#root {
+  min-height: 100vh;
+  background: var(--tech-bg);
+  font-size: 14px;
+}
+
+body {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  color: var(--tech-text);
+  margin: 0;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+/* 全局标题元素：避免某些组件 reset 把 h1/h2 设为淡灰色 */
+h1, h2, h3, h4, h5, h6 {
+  color: var(--tech-text);
+}
+
+/* ---------- Layout ---------- */
+.ant-layout {
+  background: var(--tech-bg) !important;
+}
+
+.ant-layout-header.tech-header {
+  background: var(--tech-bg-1) !important;
+  border-bottom: 1px solid var(--tech-line);
+  padding-inline: 24px !important;
+  height: auto !important;
+  line-height: 1.4 !important;
+  padding-block: 8px !important;
+}
+
+.ant-layout-footer {
+  background: var(--tech-bg-1) !important;
+  border-top: 1px solid var(--tech-line);
+  font-size: 12px;
+  color: var(--tech-text-dim);
+}
+
+/* ---------- Card ---------- */
+.ant-card {
+  background: var(--tech-bg-1) !important;
+  border: none !important;
+  border-radius: 6px !important;
+}
+
+.ant-card-head {
+  border-bottom: 1px solid var(--tech-line) !important;
+  min-height: 44px !important;
+  padding-inline: 16px !important;
+}
+
+.ant-card-head-title {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: var(--tech-text) !important;
+}
+
+.ant-card-extra {
+  font-size: 12px;
+}
+
+.ant-card-body {
+  padding: 16px !important;
+  border: none !important;
+}
+
+/* ---------- 按钮（扁平：无 box-shadow、无渐变） ---------- */
+.ant-btn {
+  border-radius: 4px !important;
+  font-weight: 400 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+.ant-btn:focus-visible {
+  outline: 2px solid rgba(22, 119, 255, 0.25) !important;
+  outline-offset: 1px !important;
+}
+
+.ant-btn-default {
+  background: var(--tech-bg-1) !important;
+  border-color: var(--tech-line) !important;
+  color: var(--tech-text) !important;
+}
+
+.ant-btn-default:hover:not(:disabled) {
+  background: var(--tech-bg-soft) !important;
+  border-color: var(--tech-blue) !important;
+  color: var(--tech-blue) !important;
+}
+
+.ant-btn-primary {
+  background: #4096ff !important;
+  border-color: #4096ff !important;
+  color: #fff !important;
+}
+
+.ant-btn-primary:hover:not(:disabled) {
+  background: #69b1ff !important;
+  border-color: #69b1ff !important;
+}
+
+.ant-btn-primary:active:not(:disabled) {
+  background: #1677ff !important;
+  border-color: #1677ff !important;
+}
+
+.ant-btn-dangerous.ant-btn-primary {
+  background: #ff7875 !important;
+  border-color: #ff7875 !important;
+  color: #fff !important;
+}
+
+.ant-btn-dangerous.ant-btn-primary:hover:not(:disabled) {
+  background: #ffa39e !important;
+  border-color: #ffa39e !important;
+}
+
+.ant-btn-text {
+  color: var(--tech-text-dim) !important;
+}
+
+.ant-btn-text:hover {
+  color: var(--tech-blue) !important;
+}
+
+/* ---------- 输入框（避免 affix 包裹时的双边线） ---------- */
+.ant-input,
+.ant-input-textarea {
+  background: var(--tech-bg-1) !important;
+  border: 1px solid var(--tech-line) !important;
+  color: var(--tech-text) !important;
+  border-radius: 4px !important;
+}
+
+/* 带前缀/后缀的 input 由外层 wrapper 统一管理边框 */
+.ant-input-affix-wrapper {
+  background: var(--tech-bg-1) !important;
+  border: 1px solid var(--tech-line) !important;
+  color: var(--tech-text) !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+
+.ant-input-affix-wrapper > .ant-input {
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+.ant-input::placeholder,
+.ant-input-textarea::placeholder {
+  color: var(--tech-text-faint) !important;
+}
+
+.ant-input:focus,
+.ant-input-affix-wrapper-focused,
+.ant-input-affix-wrapper:focus,
+.ant-input-textarea:focus {
+  border-color: var(--tech-blue) !important;
+  box-shadow: none !important;
+}
+
+/* ---------- DatePicker：白底+淡边框,跟 Input 风格统一,文字清晰 ---------- */
+.ant-picker {
+  background: var(--tech-bg-1) !important;
+  border: 1px solid var(--tech-line) !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  color: var(--tech-text) !important;
+}
+.ant-picker-input > input {
+  color: var(--tech-text) !important;
+}
+.ant-picker-input > input::placeholder {
+  color: var(--tech-text-faint) !important;
+}
+.ant-picker:hover,
+.ant-picker-focused {
+  border-color: var(--tech-blue) !important;
+  box-shadow: none !important;
+}
+
+/* Dropdown 浮层：跟页面同色(--tech-bg)+ 强化边框 + 显式文字色,确保对比度 */
+.ant-picker-dropdown .ant-picker-panel-container {
+  background: var(--tech-bg);
+  border: 1px solid var(--tech-line);
+  border-radius: 6px;
+}
+.ant-picker-dropdown .ant-picker-header {
+  color: var(--tech-text);
+  border-bottom: 1px solid var(--tech-line);
+}
+.ant-picker-dropdown .ant-picker-header button {
+  color: var(--tech-text);
+}
+.ant-picker-dropdown .ant-picker-content {
+  color: var(--tech-text);
+}
+.ant-picker-dropdown .ant-picker-cell .ant-picker-cell-inner {
+  color: var(--tech-text);
+}
+.ant-picker-dropdown .ant-picker-cell-in-view .ant-picker-cell-inner {
+  color: var(--tech-text);
+}
+
+/* Header 账号指示器 Dropdown 触发器:点击后 .ant-dropdown-open 默认会加深色背景,这里强制透明 */
+.account-indicator-trigger,
+.account-indicator-trigger:hover,
+.account-indicator-trigger:focus,
+.account-indicator-trigger:active,
+.account-indicator-trigger.ant-dropdown-open {
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+/* 账号指示器弹出的 Dropdown 浮层:整体是深色主题,这里单独覆盖成浅色 + 收窄 padding,
+   否则会沿用 colorBgElevated (深蓝) 当背景;宽度跟随文字自适应,不设 min-width */
+.ant-dropdown .ant-dropdown-menu {
+  background: var(--tech-bg-1) !important;
+  border: 1px solid var(--tech-line) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
+  padding: 4px 0 !important;
+}
+.ant-dropdown .ant-dropdown-menu-item {
+  color: var(--tech-text) !important;
+  padding: 6px 12px !important;
+  font-size: 13px !important;
+}
+.ant-dropdown .ant-dropdown-menu-item:hover,
+.ant-dropdown .ant-dropdown-menu-item-active {
+  background: var(--tech-bg-soft) !important;
+}
+.ant-dropdown .ant-dropdown-menu-item-divider {
+  background: var(--tech-line) !important;
+}
+
+/* Input addonBefore / addonAfter（如"contentId" 前缀） */
+.ant-input-group-addon {
+  background: var(--tech-bg-soft) !important;
+  border: 1px solid var(--tech-line) !important;
+  border-right: none !important;
+  color: var(--tech-text) !important;
+  font-family: var(--tech-mono) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+
+/* ---------- Tag（浅色：彩色文字 + 淡色背景 + 淡色边框） ---------- */
+.ant-tag {
+  border-radius: 3px !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  border-width: 1px !important;
+  padding-inline: 8px !important;
+}
+
+/* 默认 antd 是 solid 填充（饱和背景 + 白字），覆盖成 v4 风格的浅色版本 */
+.ant-tag-green,
+.ant-tag-green-checkable:not(.ant-tag-checkable-checked) {
+  background: rgba(82, 196, 26, 0.08) !important;
+  border-color: rgba(82, 196, 26, 0.3) !important;
+  color: #389e0d !important;
+}
+
+.ant-tag-blue,
+.ant-tag-blue-checkable:not(.ant-tag-checkable-checked) {
+  background: rgba(22, 119, 255, 0.08) !important;
+  border-color: rgba(22, 119, 255, 0.3) !important;
+  color: #1677ff !important;
+}
+
+.ant-tag-orange,
+.ant-tag-orange-checkable:not(.ant-tag-checkable-checked) {
+  background: rgba(250, 140, 22, 0.08) !important;
+  border-color: rgba(250, 140, 22, 0.3) !important;
+  color: #d46b08 !important;
+}
+
+.ant-tag-red,
+.ant-tag-red-checkable:not(.ant-tag-checkable-checked) {
+  background: rgba(255, 77, 79, 0.08) !important;
+  border-color: rgba(255, 77, 79, 0.3) !important;
+  color: #cf1322 !important;
+}
+
+.ant-tag-cyan {
+  background: rgba(19, 194, 194, 0.08) !important;
+  border-color: rgba(19, 194, 194, 0.3) !important;
+  color: #08979c !important;
+}
+
+.ant-tag-default {
+  background: var(--tech-bg-soft) !important;
+  border-color: var(--tech-line) !important;
+  color: var(--tech-text-dim) !important;
+}
+
+/* ---------- Descriptions ---------- */
+.ant-descriptions-bordered .ant-descriptions-item-label {
+  background: var(--tech-bg-soft) !important;
+  color: var(--tech-text-dim) !important;
+  font-size: 13px !important;
+}
+
+.ant-descriptions-bordered .ant-descriptions-item-content {
+  background: transparent !important;
+  color: var(--tech-text) !important;
+  font-size: 13px !important;
+}
+
+/* ---------- Form:让 label 默认就清晰 ---------- */
+.ant-form-item .ant-form-item-label > label {
+  color: var(--tech-text) !important;
+  font-size: 13px !important;
+}
+.ant-form-item .ant-form-item-label > label::after {
+  /* 关掉 antd 默认的「必填红星」淡灰透明度 */
+  opacity: 1 !important;
+}
+.ant-form-item-required::before {
+  color: var(--tech-orange) !important;
+}
+
+/* ---------- Progress ---------- */
+.ant-progress-bg {
+  background: var(--tech-blue) !important;
+}
+
+/* ---------- Timeline ---------- */
+.ant-timeline .ant-timeline-item-tail {
+  border-inline-start: 1px solid var(--tech-line) !important;
+}
+
+.ant-timeline .ant-timeline-item-head {
+  background: var(--tech-bg-1) !important;
+  border-color: var(--tech-line) !important;
+}
+
+.ant-timeline .ant-timeline-item-head.tech-active {
+  border-color: var(--tech-blue) !important;
+  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.12) !important;
+}
+
+.ant-timeline .ant-timeline-item-content {
+  padding-bottom: 20px;
+}
+
+/* ---------- Modal ---------- */
+.ant-modal-content {
+  background: var(--tech-bg-1) !important;
+  border: 1px solid var(--tech-line) !important;
+}
+
+.ant-modal-header {
+  background: transparent !important;
+  border-bottom: 1px solid var(--tech-line) !important;
+}
+
+.ant-modal-title {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: var(--tech-text) !important;
+}
+
+.ant-modal-close {
+  color: var(--tech-text-dim) !important;
+}
+
+/* Modal 内容容器是白底,但 body 文字色没覆盖,会继承 dark theme 的 #d6e4ff 看不见 */
+.ant-modal-body {
+  color: var(--tech-text) !important;
+  font-size: 13px !important;
+}
+.ant-modal-confirm-body {
+  color: var(--tech-text) !important;
+}
+.ant-modal-confirm-title {
+  color: var(--tech-text) !important;
+}
+
+.ant-modal-mask {
+  background: rgba(0, 0, 0, 0.45) !important;
+}
+
+/* 活动介绍预览 Modal：让 antd 默认的 .ant-modal-wrap 蒙层对点击透明，
+   这样弹窗打开时仍能直接点击顶部页签导航（切到「我的预约」再切回来，
+   弹窗会自动重显同一个活动）。弹窗本体保持 pointer-events: auto 可交互。 */
+.activity-preview-wrap {
+  pointer-events: none;
+}
+.activity-preview-wrap .ant-modal {
+  pointer-events: auto;
+}
+
+/* 头部作为拖拽手柄：手型光标 + 拖拽时禁止文本选中 */
+.activity-preview-wrap .ant-modal-header {
+  cursor: move;
+  user-select: none;
+}
+
+/* ---------- Alert ---------- */
+.ant-alert {
+  background: var(--tech-bg-soft) !important;
+  border: 1px solid var(--tech-line) !important;
+  border-radius: 4px !important;
+}
+
+.ant-alert-success {
+  border-color: rgba(82, 196, 26, 0.35) !important;
+}
+
+.ant-alert-error {
+  border-color: rgba(255, 77, 79, 0.35) !important;
+  margin-top: 10px;
+}
+
+.ant-alert-warning {
+  border-color: rgba(250, 140, 22, 0.35) !important;
+}
+
+.ant-alert-info {
+  border-color: rgba(22, 119, 255, 0.35) !important;
+}
+
+.ant-alert-message {
+  color: var(--tech-text) !important;
+  font-size: 13px !important;
+}
+
+.ant-alert-description {
+  color: var(--tech-text) !important;
+  font-size: 13px !important;
+  line-height: 1.6;
+}
+
+/* ---------- Radio Button ---------- */
+.ant-radio-button-wrapper {
+  background: var(--tech-bg-1) !important;
+  border: 1px solid var(--tech-line) !important;
+  color: var(--tech-text-dim) !important;
+  font-size: 13px !important;
+}
+
+.ant-radio-button-wrapper-checked {
+  background: rgba(22, 119, 255, 0.08) !important;
+  border-color: var(--tech-blue) !important;
+  color: var(--tech-blue) !important;
+}
+
+.ant-radio-button-wrapper:not(:first-child)::before {
+  background: var(--tech-line) !important;
+}
+
+/* ---------- Checkbox ---------- */
+.ant-checkbox-inner {
+  background-color: var(--tech-bg-1) !important;
+  border-color: var(--tech-line-strong) !important;
+}
+
+.ant-checkbox:hover:not(.ant-checkbox-disabled) .ant-checkbox-inner {
+  border-color: var(--tech-blue) !important;
+}
+
+.ant-checkbox-checked .ant-checkbox-inner {
+  background-color: var(--tech-blue) !important;
+  border-color: var(--tech-blue) !important;
+}
+
+.ant-checkbox-checked::after {
+  border-color: var(--tech-blue) !important;
+}
+
+.ant-checkbox-indeterminate .ant-checkbox-inner {
+  background-color: var(--tech-blue) !important;
+  border-color: var(--tech-blue) !important;
+}
+
+.ant-checkbox + span {
+  color: var(--tech-text) !important;
+  font-size: 13px;
+}
+
+/* ---------- Switch ---------- */
+.ant-switch {
+  background: rgba(0, 0, 0, 0.15) !important;
+}
+
+.ant-switch-checked {
+  background: #4096ff !important;
+}
+
+/* ---------- Code ---------- */
+.ant-typography code,
+code {
+  background: var(--tech-bg-soft) !important;
+  color: #1f2937 !important;
+  padding: 1px 6px !important;
+  border-radius: 3px !important;
+  border: 1px solid var(--tech-line) !important;
+  font-family: var(--tech-mono) !important;
+  font-size: 0.92em !important;
+  font-weight: 500 !important;
+}
+
+/* ---------- Empty / Spin ---------- */
+.ant-empty-description {
+  color: var(--tech-text-dim) !important;
+}
+
+.ant-spin-dot-item {
+  background: var(--tech-blue) !important;
+}
+
+/* ---------- 文本 ---------- */
+.ant-typography {
+  color: var(--tech-text);
+  font-size: 14px;
+}
+
+.ant-typography.ant-typography-secondary {
+  color: var(--tech-text-dim) !important;
+  font-size: 13px !important;
+}
+
+/* ---------- 导航 Menu ---------- */
+.tech-nav {
+  background: var(--tech-bg-1) !important;
+  border-bottom: 1px solid var(--tech-line);
+  padding-inline: 16px !important;
+}
+
+.tech-nav .ant-menu {
+  border-bottom: none !important;
+  background: transparent !important;
+  line-height: 44px !important;
+}
+
+.tech-nav .ant-menu-item {
+  font-size: 14px !important;
+  color: var(--tech-text-dim) !important;
+  margin: 0 4px !important;
+  padding: 0 16px !important;
+  border-radius: 4px !important;
+}
+
+.tech-nav .ant-menu-item:hover {
+  color: var(--tech-blue) !important;
+}
+
+.tech-nav .ant-menu-item-selected {
+  color: var(--tech-blue) !important;
+  font-weight: 500;
+}
+
+.tech-nav .ant-menu-item-selected::after {
+  border-bottom-color: var(--tech-blue) !important;
+}
+
+/* ---------- 工具类 ---------- */
+.tech-mono {
+  font-family: var(--tech-mono) !important;
+}
+
+.tech-cyan {
+  color: var(--tech-blue) !important;
+}
+
+.tech-success-text {
+  color: var(--tech-green);
+}
+
+.tech-error-text {
+  color: var(--tech-red);
+}
+
+/* 卡片点击交互（浅色：去发光，仅边框颜色变化） */
+.tech-clickable {
+  display: block;
+  width: 100%;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease !important;
+}
+
+.tech-clickable:hover {
+  border-color: var(--tech-blue) !important;
+  background: var(--tech-bg-soft) !important;
+}
+
+.tech-clickable.tech-selected {
+  border-color: var(--tech-blue) !important;
+  background: rgba(22, 119, 255, 0.06) !important;
+}
+
+.tech-clickable.tech-waiting {
+  border-color: rgba(250, 140, 22, 0.4) !important;
+  background: rgba(250, 140, 22, 0.04) !important;
+}
+
+.tech-num {
+  font-family: var(--tech-mono);
+  font-weight: 600;
+  color: var(--tech-blue);
+}
+
+.tech-num-green {
+  color: var(--tech-green);
+}
+
+.tech-num-red {
+  color: var(--tech-red);
+}
+
+/* ---------- 分割线 ---------- */
+.ant-divider {
+  border-color: var(--tech-line) !important;
+}
+
+/* ---------- Collapse ---------- */
+.ant-collapse {
+  background: transparent !important;
+  border: 1px solid var(--tech-line) !important;
+  border-radius: 4px !important;
+}
+
+.ant-collapse-header {
+  color: var(--tech-blue) !important;
+  font-size: 13px !important;
+}
+
+.ant-collapse-content {
+  background: var(--tech-bg-soft) !important;
+  border-top: 1px solid var(--tech-line) !important;
+}
+
+pre.tech-json {
+  background: var(--tech-bg-soft) !important;
+  border: 1px solid var(--tech-line);
+  border-radius: 4px;
+  padding: 12px;
+  font-family: var(--tech-mono) !important;
+  font-size: 12px;
+  color: #1f2937;
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+}
+
+/* ---------- 步骤状态徽章 ---------- */
+.tech-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 3px;
+  font-family: var(--tech-mono);
+  font-size: 12px;
+  margin-left: 8px;
+  border: 1px solid;
+}
+
+.tech-status-badge.green {
+  background: rgba(82, 196, 26, 0.06);
+  border-color: rgba(82, 196, 26, 0.3);
+  color: var(--tech-green);
+}
+
+.tech-status-badge.blue {
+  background: rgba(22, 119, 255, 0.06);
+  border-color: rgba(22, 119, 255, 0.3);
+  color: var(--tech-blue);
+}
+
+.tech-status-badge.orange {
+  background: rgba(250, 140, 22, 0.06);
+  border-color: rgba(250, 140, 22, 0.3);
+  color: var(--tech-orange);
+}
+
+/* ---------- 倒计时面板 ---------- */
+.tech-countdown {
+  background: var(--tech-bg-soft) !important;
+  border: 1px solid var(--tech-line);
+  border-radius: 6px;
+  padding: 16px 20px;
+}
+
+.tech-countdown-timer {
+  font-family: var(--tech-mono);
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 1.1;
+  color: var(--tech-blue);
+  padding: 6px 0;
+}
+
+/* ---------- 日历网格（活动列表页） ---------- */
+.calendar-grid {
+  background: var(--tech-bg-1);
+  border: 1px solid var(--tech-line);
+  border-radius: 6px;
+  overflow: hidden;
+  table-layout: fixed;
+  width: 100%;
+}
+
+.calendar-row {
+  display: grid;
+  /* minmax(0, 1fr) 强制等宽，防止 cell 被 min-content 撑开不一致 */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.calendar-row + .calendar-row {
+  border-top: 1px solid var(--tech-line);
+}
+
+.calendar-cell {
+  padding: 8px 10px;
+  min-height: 120px;
+  max-height: 150px; /* 自然生长,不超过这个上限;超出后内部滚动 */
+  border-right: 1px solid var(--tech-line);
+  background: var(--tech-bg-1);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-width: 0; /* 防止被内容撑出 1fr */
+  overflow: hidden;
+}
+
+.calendar-cell:nth-child(7n) {
+  border-right: none;
+}
+
+.calendar-cell.calendar-cell-header {
+  min-height: auto;
+  height: 36px; /* 星期行只要标签,不需要 180px */
+  padding: 10px 8px;
+  background: var(--tech-bg-soft);
+  text-align: center;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--tech-text-dim);
+  flex: none; /* 不参与 stretch */
+}
+
+.calendar-cell.calendar-cell-weekend {
+  background: rgba(22, 119, 255, 0.05);
+}
+
+.calendar-cell.calendar-cell-empty {
+  background: var(--tech-bg);
+}
+
+.calendar-cell.calendar-cell-today .calendar-day-num {
+  color: #ffffff;
+  font-weight: 700;
+  background: #dc2626;
+  border-radius: 3px;
+  display: inline-block;
+  padding: 1px 7px;
+  align-self: flex-start;
+  line-height: 1.4;
+}
+
+.calendar-day-num {
+  font-family: var(--tech-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--tech-text-dim);
+  margin-bottom: 6px;
+  line-height: 1;
+}
+
+.calendar-today-tag {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  font-size: 10px;
+  font-weight: 500;
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  border-radius: 2px;
+  padding: 0 4px;
+  line-height: 1.4;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  z-index: 1;
+}
+
+.calendar-cell-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto; /* 活动超出单元格高度时内部滚动 */
+  padding-right: 2px;
+}
+
+/* 滚动条样式（webkit） */
+.calendar-cell-items::-webkit-scrollbar {
+  width: 4px;
+}
+.calendar-cell-items::-webkit-scrollbar-thumb {
+  background: var(--tech-line);
+  border-radius: 2px;
+}
+.calendar-cell-items::-webkit-scrollbar-thumb:hover {
+  background: var(--tech-blue);
+}
+.calendar-cell-items::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 无图：横向小条（左侧蓝条 + 文字） */
+.calendar-item {
+  display: flex;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+  background: rgba(22, 119, 255, 0.04);
+  border-left: 3px solid var(--tech-blue);
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+  align-items: center;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--tech-text);
+  min-width: 0;
+}
+
+.calendar-item:hover {
+  background: rgba(22, 119, 255, 0.08);
+}
+
+/* 有图：横排大图在左、文字在右（小字两行） */
+.calendar-item.has-thumb {
+  flex-direction: row;
+  align-items: stretch;
+  padding: 0;
+  border-left: none;
+  border-top: 2px solid var(--tech-blue);
+  background: var(--tech-bg-1);
+  gap: 0;
+}
+
+.calendar-item.has-thumb:hover {
+  background: var(--tech-bg-soft);
+}
+
+.calendar-item-thumb {
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
+  border-radius: 2px;
+  flex-shrink: 0;
+  background: var(--tech-bg);
+}
+
+.calendar-item.has-thumb .calendar-item-thumb {
+  width: 64px;
+  height: 64px;
+  min-height: 64px;
+  border-radius: 0;
+  display: block;
+  align-self: stretch;
+}
+
+.calendar-item-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-item.has-thumb .calendar-item-title {
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 6px 8px;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  align-self: stretch;
+}
+
+@media (max-width: 1100px) {
+  .calendar-cell {
+    min-height: 100px;
+    padding: 6px 8px;
+  }
+  .calendar-item-thumb {
+    width: 20px;
+    height: 20px;
+  }
+  .calendar-item.has-thumb .calendar-item-thumb {
+    width: 56px;
+    height: 56px;
+    min-height: 56px;
+  }
+}
+
+/* ---------- 活动详情预览卡（替代 iframe） ---------- */
+.preview-cover-row {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.preview-cover {
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--tech-line);
+  flex-shrink: 0;
+  background: var(--tech-bg-soft);
+}
+
+.preview-cover-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--tech-text-faint);
+  font-size: 12px;
+}
+
+.preview-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--tech-text);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.preview-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tech-text-dim);
+  margin-bottom: 8px;
+}
+
+.preview-content-html {
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 12px 14px;
+  background: var(--tech-bg-soft);
+  border: 1px solid var(--tech-line);
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--tech-text);
+  word-break: break-word;
+}
+
+.preview-content-html p { margin: 0 0 8px 0; }
+.preview-content-html p:last-child { margin-bottom: 0; }
+.preview-content-html img { max-width: 100%; height: auto; border-radius: 3px; }
+.preview-content-html h1,
+.preview-content-html h2,
+.preview-content-html h3,
+.preview-content-html h4 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 12px 0 8px;
+  color: var(--tech-text);
+}
+.preview-content-html ul,
+.preview-content-html ol {
+  margin: 0 0 8px 0;
+  padding-left: 20px;
+}
+.preview-content-html a { color: var(--tech-blue); }
+.preview-content-html table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.preview-content-html table td,
+.preview-content-html table th {
+  border: 1px solid var(--tech-line);
+  padding: 4px 8px;
+}
+
+/* ---------- 多并行抢票队列(工具栏 + 卡片网格) ---------- */
+.tech-queue-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.tech-queue-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 1200px) {
+  .tech-queue-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1600px) {
+  .tech-queue-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* 场次卡片列表:容器查询,跟外层 .tech-queue-grid 保持一致,
+   无论队列多少、视口多宽,卡片按容器宽度自动换行。
+   minmax(360px, 1fr) → 容器 ≥720px 显示 2 列,≥1080px 显示 3 列 … */
+.tech-screen-list .ant-list-items {
+  display: flex;
+  flex-direction: column;
+}
+.tech-screen-list .ant-list-item {
+  padding: 0;
+  border-block-end: none;
+  width: 100%;
+  margin-bottom: 12px;
+}
+.tech-screen-list .ant-list-item:last-child {
+  margin-bottom: 0;
+}
+
+/* 积分规则 Modal 内的后端样式微调:
+   远端 updata.css 的某些元素在 Modal 容器里需要再覆盖一次。
+   这些类只在积分规则内容里出现,全局应用安全。 */
+.jfhdbox .nortpd {
+  margin-right: 50px !important;
+}
+.zcdivr em {
+  bottom: -13px !important;
+}
+
+/* 我的积分 · 获得更多积分按钮:VIP 金色 + 常驻高亮 + 轻微脉动 */
+.tech-vip-btn,
+.tech-vip-btn > span {
+  /* 强制覆盖 antd Button 内层 span 的颜色,确保文字也是蓝 */
+  color: #0958d9 !important;
+}
+
+/* VIP 徽章例外:不被上面的蓝色覆盖 */
+.tech-vip-btn .tech-vip-badge {
+  color: #facc15 !important;
+}
+
+.tech-vip-btn {
+  /* 内层乳白细圈 + 外层双金色光晕,带粗 2px 主金描边 */
+  border: 2px solid #b45309 !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 247, 237, 0.6),
+    0 0 12px rgba(245, 158, 11, 0.55),
+    0 2px 6px rgba(217, 119, 6, 0.4);
+  /* 静态也保持轻微提亮,文字显示效果与 hover 一致 */
+  filter: brightness(1.08);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+@keyframes tech-vip-pulse {
+  0% {
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 247, 237, 0.6),
+      0 0 0 0 rgba(245, 158, 11, 0.55),
+      0 0 12px rgba(245, 158, 11, 0.55),
+      0 2px 6px rgba(217, 119, 6, 0.4);
+  }
+  70% {
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 247, 237, 0.6),
+      0 0 0 14px rgba(245, 158, 11, 0),
+      0 0 12px rgba(245, 158, 11, 0.55),
+      0 2px 6px rgba(217, 119, 6, 0.4);
+  }
+  100% {
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 247, 237, 0.6),
+      0 0 0 0 rgba(245, 158, 11, 0),
+      0 0 12px rgba(245, 158, 11, 0.55),
+      0 2px 6px rgba(217, 119, 6, 0.4);
+  }
+}
+
+.tech-vip-btn:not(:disabled):hover {
+  transform: translateY(-1px);
+  filter: brightness(1.15);
+}
+
+.tech-vip-btn:not(:disabled) {
+  animation: tech-vip-pulse 2s ease-out infinite;
+}
+
+/* ---------- 我的订单表格 ---------- */
+.my-order-row {
+  display: grid;
+  grid-template-columns: 56px 1.4fr 1.6fr 120px;
+  align-items: center;
+  border-bottom: 1px solid var(--tech-line);
+  transition: background-color 0.15s ease;
+}
+.my-order-row:last-child {
+  border-bottom: none;
+}
+.my-order-row.is-striped {
+  background: rgba(0, 0, 0, 0.015);
+}
+.my-order-row.is-selected {
+  background: rgba(245, 158, 11, 0.08);
+}
+.my-order-row.my-order-row-head {
+  background: var(--tech-bg-soft, rgba(0, 0, 0, 0.02));
+  font-weight: 600;
+  color: var(--tech-text-dim);
+  font-size: 12px;
+}
+.my-order-cell {
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.my-order-cell-check {
+  justify-content: center;
+}
+.my-order-cell-status {
+  justify-content: center;
+}
+.my-order-cell-code,
+.my-order-cell-user {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .my-order-row {
+    grid-template-columns: 40px 1.2fr 1fr 90px;
+  }
+  .my-order-cell {
+    padding: 8px 6px;
+  }
+}
+
+/* ---------- 我的订单:活动封面 ---------- */
+.my-order-cover {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--tech-line);
+  background: var(--tech-bg-soft, rgba(0, 0, 0, 0.02));
+  flex-shrink: 0;
+}
+.my-order-cover-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--tech-text-faint);
+}
+
+/* ---------- 我的订单:验票码表格 ---------- */
+.my-order-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.my-order-table thead th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--tech-text-dim);
+  background: var(--tech-bg-soft, rgba(0, 0, 0, 0.02));
+  border-bottom: 1px solid var(--tech-line);
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.my-order-table tbody td {
+  padding: 8px 10px;
+  border-bottom: 1px dashed var(--tech-line);
+  vertical-align: middle;
+}
+.my-order-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.my-order-table tbody tr.is-selected td {
+  background: rgba(245, 158, 11, 0.08);
+}
+.my-order-table tbody tr:hover td {
+  background: rgba(9, 88, 217, 0.04);
+}
+.my-order-table tbody tr.is-selected:hover td {
+  background: rgba(245, 158, 11, 0.12);
+}
+.my-order-table tbody td:first-child {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ---------- 退票确认:移除按钮 hover 底色淡一些 ---------- */
+.my-order-remove-btn,
+.my-order-remove-btn:hover,
+.my-order-remove-btn:focus,
+.my-order-remove-btn:active {
+  background: transparent !important;
+  color: #dc2626 !important;
+}
+.my-order-remove-btn:hover,
+.my-order-remove-btn:focus {
+  background: rgba(220, 38, 38, 0.06) !important;
+}
+
+/* ---------- 我的订单:场次信息条(订单时间 + 地址 + 时间) ---------- */
+.my-order-info-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  background: var(--tech-bg-soft, rgba(0, 0, 0, 0.02));
+  border: 1px solid var(--tech-line);
+  border-radius: 4px;
+  font-size: 13px;
+}
+.my-order-info-divider {
+  display: inline-block;
+  width: 1px;
+  height: 16px;
+  background: var(--tech-line);
+  flex-shrink: 0;
+}
+.my-order-info-hr {
+  display: block;
+  height: 1px;
+  width: 100%;
+  background: var(--tech-line);
+  margin: 2px 0;
+}
+
+/* ---------- 已使用完毕卡片:背景压暗 ---------- */
+.my-order-card-used.ant-card {
+  background: #ecedf2 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+}
+.my-order-card-used .my-order-info-bar,
+.my-order-card-used .my-order-table thead th {
+  background: #dfe2e8 !important;
+}
+
+/* ---------- 撒花效果(抢票成功) ---------- */
+.confetti-container {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 5;
+}
+.confetti-piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-block;
+  width: var(--size, 8px);
+  height: var(--size, 8px);
+  border-radius: 1px;
+  background: var(--color, #52c41a);
+  transform: translate(0, 0);
+  animation: confetti-fly var(--duration, 2s)
+    cubic-bezier(0.25, 0.46, 0.45, 0.94) var(--delay, 0s) forwards;
+}
+.confetti-emoji {
+  width: auto;
+  height: auto;
+  background: transparent;
+  font-size: calc(var(--size, 8px) * 2);
+  line-height: 1;
+}
+@keyframes confetti-fly {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--x, 0), calc(var(--upY, 0) + var(--fallY, 300px)))
+      rotate(var(--rot, 360deg));
+    opacity: 0;
+  }
+}
+

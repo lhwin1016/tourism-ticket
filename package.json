@@ -1,0 +1,117 @@
+{
+  "name": "ticket-tool",
+  "version": "0.1.11",
+  "private": true,
+  "description": "文旅票务 · 抢票终端 (Electron 桌面客户端)",
+  "main": "electron/main.js",
+  "author": "hengheng",
+  "dependencies": {
+    "@ant-design/icons": "^5.4.0",
+    "antd": "^5.20.0",
+    "axios": "^1.7.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-scripts": "5.0.1"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "electron": "^31.3.1",
+    "electron-builder": "^24.13.3",
+    "wait-on": "^7.2.0"
+  },
+  "scripts": {
+    "start": "react-scripts start",
+    "build": "react-scripts build",
+    "test": "react-scripts test",
+    "eject": "react-scripts eject",
+    "postinstall": "node scripts/patch-eslint-patch.js",
+    "electron-dev": "concurrently -k \"npm:start\" \"wait-on http://localhost:3000 && electron .\"",
+    "electron": "electron .",
+    "electron-pack": "npm run build && electron-builder",
+    "dist": "npm run build && electron-builder",
+    "predist": "node scripts/bump-version.js",
+    "dist:mac": "npm run build && electron-builder --mac",
+    "predist:mac": "node scripts/bump-version.js",
+    "dist:win": "npm run build && electron-builder --win",
+    "predist:win": "node scripts/bump-version.js",
+    "dist:all": "bash scripts/build-desktop.sh",
+    "predist:all": "node scripts/bump-version.js"
+  },
+  "eslintConfig": {
+    "extends": [
+      "react-app"
+    ]
+  },
+  "browserslist": {
+    "production": [
+      ">0.2%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version",
+      "last 1 safari version"
+    ]
+  },
+  "proxy": "https://hdwlszpt.bjhddsj.cn",
+  "build": {
+    "appId": "com.yonyou.ticket-tool",
+    "productName": "文旅票务",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build-resources"
+    },
+    "files": [
+      "build/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraMetadata": {
+      "main": "electron/main.js"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "src/logo.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "文旅票务"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "src/logo.png"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Utility"
+    }
+  }
+}
