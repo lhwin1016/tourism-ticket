@@ -1,8 +1,8 @@
 {
   "name": "ticket-tool",
-  "version": "0.1.11",
+  "version": "0.1.21",
   "private": true,
-  "description": "文旅票务 · 抢票终端 (Electron 桌面客户端)",
+  "description": "北漂的票 (Electron 桌面客户端)",
   "main": "electron/main.js",
   "author": "hengheng",
   "dependencies": {
@@ -57,7 +57,7 @@
   "proxy": "https://hdwlszpt.bjhddsj.cn",
   "build": {
     "appId": "com.yonyou.ticket-tool",
-    "productName": "文旅票务",
+    "productName": "北漂的票",
     "directories": {
       "output": "dist",
       "buildResources": "build-resources"
@@ -87,7 +87,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "文旅票务"
+      "shortcutName": "北漂的票"
     },
     "mac": {
       "target": [
@@ -100,7 +100,10 @@
         }
       ],
       "category": "public.app-category.productivity",
-      "icon": "src/logo.png"
+      "icon": "src/logo.png",
+      "extendInfo": {
+        "NSAppSleepDisabled": true
+      }
     },
     "linux": {
       "target": [

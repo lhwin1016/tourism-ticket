@@ -1,11 +1,11 @@
-# 文旅票务辅助工具
+# 北漂的票
 
 React + Ant Design 实现的 PC 端小工具，用于把 `https://hdwlszpt.bjhddsj.cn/hdggwh-os` 的"选场次 → 选用户 → 提交订单"流程串联起来。
 
 ## 启动
 
 ```bash
-cd 文旅票务
+cd 北漂的票
 npm install
 npm start
 ```
@@ -354,7 +354,7 @@ npm start
 - React 代码零改动：`localStorage` 里的授权码、`document.cookie` 写入的用户态，都是浏览器原生按 session 分区存的
 - 本地代理层（`127.0.0.1:随机端口`）仍是**单例共享** —— 代理层无状态，cookies 由请求所属窗口的 session 天然带过来
 - 打开新窗口的方式：菜单 **文件 → 新建窗口** 或快捷键 **Cmd+N / Ctrl+N**
-- 窗口标题带序号：`文旅票务 · 抢票终端 · 窗口 N`，每个窗口位置错开 30px 避免完全重叠
+- 窗口标题带序号：`北漂的票 · 窗口 N`，每个窗口位置错开 30px 避免完全重叠
 - 每个窗口的授权激活也是独立的（localStorage 隔离），一张授权码可在 N 个窗口分别激活（目前没有"1 设备"服务端校验）
 
 ### 1. Dev 模式（边开发边调试）
@@ -393,32 +393,32 @@ npm run dist:all
 ```
 dist/
 ├── mac/
-│   ├── 文旅票务.app/                 # 目录版，macOS 直接双击启动
-│   └── 文旅票务-0.1.0.dmg            # 安装包版（如选了 dmg target）
+│   ├── 北漂的票.app/                 # 目录版，macOS 直接双击启动
+│   └── 北漂的票-0.1.0.dmg            # 安装包版（如选了 dmg target）
 ├── win-unpacked/                     # Windows 目录版
-│   └── 文旅票务.exe
+│   └── 北漂的票.exe
 ├── win/                              # Windows NSIS 安装包
-│   └── 文旅票务 Setup 0.1.0.exe
+│   └── 北漂的票 Setup 0.1.0.exe
 └── linux-unpacked/
-    └── 文旅票务-0.1.0.AppImage
+    └── 北漂的票-0.1.0.AppImage
 ```
 
 ### 4. 本地启动目录版（自测）
 
 ```bash
 # macOS
-open dist/mac/文旅票务.app
+open dist/mac/北漂的票.app
 
 # 或直接跑二进制（终端能看 stdout/stderr）
-dist/mac/文旅票务.app/Contents/MacOS/文旅票务
+dist/mac/北漂的票.app/Contents/MacOS/北漂的票
 ```
 
 ### 5. 未签名应用的运行问题
 
 `npm run dist` 默认**不做代码签名**（需要 Apple / Windows 证书）。后果：
 
-- **macOS**：双击 .app 弹出「无法验证开发者」或「已阻止使用 文旅票务」。
-  - `xattr -cr dist/mac/文旅票务.app`（清掉 quarantine 标记）
+- **macOS**：双击 .app 弹出「无法验证开发者」或「已阻止使用 北漂的票」。
+  - `xattr -cr dist/mac/北漂的票.app`（清掉 quarantine 标记）
   - 或「系统设置 → 隐私与安全性 → 仍要打开」
 - **Windows**：SmartScreen 弹窗 → 「更多信息 → 仍要运行」
 
@@ -443,8 +443,8 @@ npm install
 npm run dist:all
 
 # 4. 把新产物给用户
-#    Mac:      dist/文旅票务-0.1.0.dmg  /  dist/文旅票务-0.1.0-arm64.dmg
-#    Windows:  dist/文旅票务 Setup 0.1.0.exe
+#    Mac:      dist/北漂的票-0.1.0.dmg  /  dist/北漂的票-0.1.0-arm64.dmg
+#    Windows:  dist/北漂的票 Setup 0.1.0.exe
 ```
 
 `npm run dist:all` 实际调用 `scripts/build-desktop.sh`，内部：

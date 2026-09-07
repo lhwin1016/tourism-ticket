@@ -1,14 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import {
   Alert,
   Button,
   Card,
   DatePicker,
-  Descriptions,
   Empty,
   Input,
-  Modal,
   Radio,
   Space,
   Spin,
@@ -18,43 +15,17 @@ import {
 } from "antd";
 import {
   CalendarOutlined,
-  ExportOutlined,
   LeftOutlined,
   RedoOutlined,
   RightOutlined,
   SearchOutlined,
-  ThunderboltOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { getCalendarDay } from "../api/ticket";
 import { parseCalendarHtml } from "../utils/calendarParser";
 
 const { Text } = Typography;
-const { Item: DescItem } = Descriptions;
 
-// 渲染后端 HTML 字段前的轻量清洗：去掉 script/style 与 on* 事件 / javascript: 协议
-// 内网自用工具，不引入 DOMPurify；足够过滤常见 XSS 向量
-const sanitizeHtml = (html) => {
-  if (!html || typeof html !== "string") return "";
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[\s\S]*?<\/style>/gi, "")
-    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/javascript\s*:/gi, "");
-};
-
-// 把 button_txt（活动状态文案）映射为带颜色的 Tag
-// 规则基于已知关键词命中，未命中则用默认色
-const renderStatusTag = (txt) => {
-  if (!txt) return null;
-  let color = "default";
-  if (/(进行中|进行 |进行)/.test(txt)) color = "green";
-  else if (/(开始|即将|未开始|预约)/.test(txt)) color = "blue";
-  else if (/(结束|已结束|完|满|截止|售罄|抢完)/.test(txt)) color = "red";
-  return <Tag color={color}>{txt}</Tag>;
-};
-
-// 根据年月和日期数字算出星期几；dayNum 无效时返回 null
 const getWeekday = (y, m, dayNum) => {
   const n = parseInt(dayNum, 10);
   if (!Number.isFinite(n) || n < 1 || n > 31) return null;
@@ -100,13 +71,12 @@ const ActivityListPage = ({
   onPick,
   previewItem,
   setPreviewItem,
-  previewData,
-  previewLoading,
-  previewError,
   onItemsRefreshed,
   onClearHighlight,
   listRefreshTick = 0,
   highlightIds,
+  pendingPreviewCid,
+  onPendingPreviewConsumed,
 }) => {
   // 初始化时读一次存储（用 ref 避免 useState 懒初始化函数在每次 render 时跑）
   const storedRef = useRef(loadStoredState());
@@ -129,169 +99,6 @@ const ActivityListPage = ({
     () => storedRef.current?.keywordFilter || "",
   );
 
-  // 注意：弹窗相关的 previewItem / previewData / previewLoading / previewError 都从
-  // App 透传进来；fetch 也在 App 层完成。这样 ActivityListPage 卸载重挂（比如切到
-  // 我的预约再切回来）后能立即复用已加载的详情数据，不会再次闪 loading。
-
-  // ---------- 弹窗拖拽：偏移量 + 拖拽过程状态 ----------
-  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
-  const dragStateRef = useRef({
-    isDragging: false,
-    startX: 0,
-    startY: 0,
-    baseX: 0,
-    baseY: 0,
-  });
-  // 持有当前挂到 document 上的 mousemove / mouseup 句柄，便于清理
-  const dragHandlersRef = useRef({ move: null, up: null });
-  // 用 ref 持有最新 dragOffset，避免 document 监听每次重绑
-  const dragOffsetRef = useRef({ x: 0, y: 0 });
-  useEffect(() => {
-    dragOffsetRef.current = dragOffset;
-  }, [dragOffset]);
-
-  // 切换到不同的活动时把拖拽偏移归零，让新弹窗从默认位置出现
-  useEffect(() => {
-    setDragOffset({ x: 0, y: 0 });
-  }, [previewItem?.contentId]);
-
-  const cleanupDrag = useCallback(() => {
-    if (dragHandlersRef.current.move) {
-      document.removeEventListener("mousemove", dragHandlersRef.current.move);
-      dragHandlersRef.current.move = null;
-    }
-    if (dragHandlersRef.current.up) {
-      document.removeEventListener("mouseup", dragHandlersRef.current.up);
-      dragHandlersRef.current.up = null;
-    }
-  }, []);
-
-  // 文档级 mousedown 监听：antd Modal 不会把外部 onMouseDown 透传到 dialog 元素
-  // （rc-dialog 在 wrap 上覆盖了 onClickMask），所以改在 document 上监听，再
-  // 自己判断点击是否落在 .activity-preview-wrap .ant-modal-header（排除关闭按钮）。
-  useEffect(() => {
-    if (!previewItem) return;
-
-    const handleMouseDown = (e) => {
-      // 仅响应左键
-      if (e.button !== 0) return;
-      // 点关闭按钮时不触发拖拽
-      if (e.target.closest(".activity-preview-wrap .ant-modal-close")) return;
-      // 只允许从头部（标题栏）拖动，body 内的点击用于交互按钮 / 滚动
-      if (!e.target.closest(".activity-preview-wrap .ant-modal-header")) return;
-
-      // 先清理上一轮可能残留的监听（极端情况：mouseup 没触发就再次 mousedown）
-      cleanupDrag();
-
-      dragStateRef.current = {
-        isDragging: true,
-        startX: e.clientX,
-        startY: e.clientY,
-        baseX: dragOffsetRef.current.x,
-        baseY: dragOffsetRef.current.y,
-      };
-
-      const handleMouseMove = (ev) => {
-        if (!dragStateRef.current.isDragging) return;
-        const dx = ev.clientX - dragStateRef.current.startX;
-        const dy = ev.clientY - dragStateRef.current.startY;
-        setDragOffset({
-          x: dragStateRef.current.baseX + dx,
-          y: dragStateRef.current.baseY + dy,
-        });
-      };
-
-      const handleMouseUp = () => {
-        dragStateRef.current.isDragging = false;
-        cleanupDrag();
-      };
-
-      document.addEventListener("mousemove", handleMouseMove);
-      document.addEventListener("mouseup", handleMouseUp);
-      dragHandlersRef.current.move = handleMouseMove;
-      dragHandlersRef.current.up = handleMouseUp;
-    };
-
-    document.addEventListener("mousedown", handleMouseDown);
-    return () => {
-      document.removeEventListener("mousedown", handleMouseDown);
-      cleanupDrag();
-    };
-  }, [previewItem, cleanupDrag]);
-
-  // 测量弹窗高度(用于把箭头垂直对齐到弹窗中心,挂在 .ant-modal-content 上)
-  const [modalHeight, setModalHeight] = useState(0);
-  useEffect(() => {
-    if (!previewItem) {
-      setModalHeight(0);
-      return;
-    }
-    const timer = setTimeout(() => {
-      const el = document.querySelector(
-        ".activity-preview-wrap .ant-modal-content",
-      );
-      if (!el) return;
-      const update = () => setModalHeight(el.offsetHeight);
-      update();
-      const ro = new ResizeObserver(update);
-      ro.observe(el);
-      el.__previewNavRO = ro;
-    }, 0);
-    return () => {
-      clearTimeout(timer);
-      const el = document.querySelector(
-        ".activity-preview-wrap .ant-modal-content",
-      );
-      if (el?.__previewNavRO) {
-        el.__previewNavRO.disconnect();
-        delete el.__previewNavRO;
-      }
-    };
-  }, [previewItem]);
-
-  // 测量页面顶部 banner + tabs 的高度,遮罩从这之下开始,这样不挡住 header / 切 tab
-  const [maskTopOffset, setMaskTopOffset] = useState(0);
-  useEffect(() => {
-    const header = document.querySelector(".tech-header");
-    const nav = document.querySelector(".tech-nav");
-    if (!header || !nav) return;
-    const update = () => {
-      setMaskTopOffset(
-        header.getBoundingClientRect().height +
-          nav.getBoundingClientRect().height,
-      );
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(header);
-    ro.observe(nav);
-    return () => ro.disconnect();
-  }, [previewItem]);
-
-  // 兜底:rc-dialog 9.6.0 的 onWrapperClick 只在 e.target === wrap 时才关弹窗,
-  // 点 mask(它是 wrap 的子元素)不会触发关闭。这里直接给 .ant-modal-mask 绑 click。
-  useEffect(() => {
-    if (!previewItem) return;
-    const timer = setTimeout(() => {
-      const mask = document.querySelector(
-        ".activity-preview-wrap .ant-modal-mask",
-      );
-      if (!mask || mask.__previewMaskClickBound) return;
-      const handleClick = () => closePreview();
-      mask.addEventListener("click", handleClick);
-      mask.__previewMaskClickBound = handleClick;
-    }, 0);
-    return () => {
-      clearTimeout(timer);
-      const mask = document.querySelector(
-        ".activity-preview-wrap .ant-modal-mask",
-      );
-      if (mask?.__previewMaskClickBound) {
-        mask.removeEventListener("click", mask.__previewMaskClickBound);
-        delete mask.__previewMaskClickBound;
-      }
-    };
-  }, [previewItem]);
 
   // state 变化时同步到 sessionStorage（loading 不持久）
   useEffect(() => {
@@ -321,6 +128,19 @@ const ActivityListPage = ({
     handleQuery();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, queriedMonth]);
+
+  // items / queriedMonth 一旦确定就同步给 App:
+  // - handleQuery 写完后会触发这里
+  // - sessionStorage 恢复的 items + queriedMonth(刷新页面场景)也会触发这里
+  // 缺这一步会导致刷新后打开弹窗看不到上下按钮(tabItemsByTab["activities"] 是空的)
+  useEffect(() => {
+    if (!queriedMonth) return;
+    onItemsRefreshed?.({
+      y: queriedMonth.y,
+      m: queriedMonth.m,
+      items,
+    });
+  }, [items, queriedMonth, onItemsRefreshed]);
 
   // App 层点击"新增活动通知"时:递增 listRefreshTick 触发一次强制拉取(不论 queriedMonth 是否对应当前月)
   useEffect(() => {
@@ -420,9 +240,7 @@ const ActivityListPage = ({
       const list = parseCalendarHtml(data);
       setItems(list);
       setQueriedMonth({ y, m });
-      // 通知 App:手动刷新的最新数据已写入 baseline,避免下次轮询把这些已经
-      // 手动看过的活动当成"新增"重复通知
-      onItemsRefreshed?.(list);
+      // baseline / 同步 siblingItems 由 items / queriedMonth 变化的 useEffect 统一触发
       // 只有用户主动点"查询"按钮才清红框 —— 通知点击跳转 / 自动换月触发的
       // handleQuery 不能清,否则用户看不到红框
       if (opts.clearHighlight) onClearHighlight?.();
@@ -447,50 +265,6 @@ const ActivityListPage = ({
     setPreviewItem(item);
   };
 
-  const closePreview = () => setPreviewItem(null);
-
-  // 上一个 / 下一个 活动（环形导航：第一个的"上一个"是最后一个）
-  // 只在"格子中实际显示"的活动之间翻页：要求有 dayNum 且 contentId 有效，
-  // 避免翻到 ul/li/a 解析后 dayNum 为空的孤儿条目（这些不会出现在日历格子里）
-  //
-  // 排序：parseCalendarHtml 把 czimgbox(带图)全放在前、ul/li/a(纯链接)追加在末尾，
-  // 所以"按数组下标"导航会把同一天的纯链接活动甩在队尾,跨日切换时直接跳过。
-  // 这里按 dayNum 数值升序重排(JS Array.sort 稳定,同日内的原顺序保留),
-  // 让 prev/next 严格按"日期→下一日"的顺序走,纯链接日也不会被遗漏。
-  const navigableItems = useMemo(() => {
-    const filtered = items.filter(
-      (it) =>
-        it &&
-        it.contentId !== undefined &&
-        it.contentId !== null &&
-        it.contentId !== "" &&
-        typeof it.dayNum === "string" &&
-        it.dayNum.length > 0,
-    );
-    return [...filtered].sort(
-      (a, b) => parseInt(a.dayNum, 10) - parseInt(b.dayNum, 10),
-    );
-  }, [items]);
-  const currentPreviewIdx = useMemo(() => {
-    if (!previewItem || !navigableItems.length) return -1;
-    return navigableItems.findIndex(
-      (it) => it.contentId === previewItem.contentId,
-    );
-  }, [previewItem, navigableItems]);
-  const canNav = navigableItems.length > 1 && currentPreviewIdx >= 0;
-  const goPrev = () => {
-    if (!canNav) return;
-    const prevIdx =
-      (currentPreviewIdx - 1 + navigableItems.length) % navigableItems.length;
-    const it = navigableItems[prevIdx];
-    if (it) setPreviewItem(it);
-  };
-  const goNext = () => {
-    if (!canNav) return;
-    const nextIdx = (currentPreviewIdx + 1) % navigableItems.length;
-    const it = navigableItems[nextIdx];
-    if (it) setPreviewItem(it);
-  };
 
   const goGrabFromPreview = () => {
     if (!previewItem) return;
@@ -784,302 +558,6 @@ const ActivityListPage = ({
         )}
       </Spin>
 
-      {/* 活动详情预览（调 activityInfo 接口渲染结构化字段）
-          弹窗只在「活动列表」页签下渲染（previewItem 由 App 层持有，Modal 在
-          ActivityListPage 内，离开该页签时随组件一起卸载，不显示） */}
-      <Modal
-        open={!!previewItem}
-        onCancel={closePreview}
-        title={
-          previewItem ? (
-            <Space size={8}>
-              <span>
-                {(previewData && previewData.title) ||
-                  previewItem.title ||
-                  "(无标题)"}
-              </span>
-              <Text
-                type="secondary"
-                className="tech-mono"
-                style={{ fontSize: 12 }}
-              >
-                ID {previewItem.contentId}
-              </Text>
-            </Space>
-          ) : null
-        }
-        width="70%"
-        style={{
-          top: 130,
-          transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)`,
-        }}
-        mask
-        maskClosable
-        keyboard
-        wrapClassName="activity-preview-wrap"
-        styles={{
-          content: {
-            height: "calc(100vh - 180px)",
-            display: "flex",
-            flexDirection: "column",
-          },
-          mask: {
-            top: maskTopOffset,
-            height: `calc(100vh - ${maskTopOffset}px)`,
-          },
-          footer: {
-            borderTop: "1px solid var(--tech-line)",
-            paddingTop: 12,
-            marginTop: 8,
-          },
-        }}
-        bodyStyle={{
-          flex: "1 1 0",
-          minHeight: 0,
-          maxHeight: "none",
-          overflowY: "auto",
-        }}
-        footer={
-          previewItem
-            ? [
-                <Button
-                  key="open"
-                  icon={<ExportOutlined />}
-                  onClick={() =>
-                    window.open(
-                      `https://hdwlszpt.bjhddsj.cn/new-zkdn-vue/PcDetails.html?id=${previewItem.contentId}`,
-                      "_blank",
-                      "noopener,noreferrer",
-                    )
-                  }
-                >
-                  新窗口查看详细信息
-                </Button>,
-                <Button
-                  key="grab"
-                  type="primary"
-                  icon={<ThunderboltOutlined />}
-                  onClick={goGrabFromPreview}
-                >
-                  选择场次
-                </Button>,
-              ]
-            : null
-        }
-        destroyOnClose
-      >
-        {previewItem && (
-          <Spin spinning={previewLoading}>
-            {previewError && (
-              <Alert
-                type="error"
-                showIcon
-                message="详情加载失败"
-                description={previewError}
-                style={{ marginBottom: 12 }}
-              />
-            )}
-
-            {previewData && !previewError && (
-              <Space
-                direction="vertical"
-                size={16}
-                style={{ width: "100%" }}
-              >
-                {/* 头部：封面 + 标题 + 状态徽章 */}
-                <div className="preview-cover-row">
-                  {(previewData.thumb || previewItem.img) ? (
-                    <img
-                      src={previewData.thumb || previewItem.img}
-                      alt=""
-                      className="preview-cover"
-                      onError={(e) => {
-                        e.currentTarget.style.display = "none";
-                      }}
-                    />
-                  ) : (
-                    <div className="preview-cover preview-cover-empty">
-                      暂无封面
-                    </div>
-                  )}
-                  <Space
-                    direction="vertical"
-                    size={6}
-                    style={{ flex: 1, minWidth: 0 }}
-                  >
-                    <div
-                      className="preview-title"
-                      title={
-                        previewData.title ||
-                        previewItem.title ||
-                        "(无标题)"
-                      }
-                    >
-                      {previewData.title ||
-                        previewItem.title ||
-                        "(无标题)"}
-                    </div>
-                    <Space size={8} wrap>
-                      {previewData.button_txt &&
-                        renderStatusTag(previewData.button_txt)}
-                      <Text type="secondary" style={{ fontSize: 12 }}>
-                        日期{" "}
-                        <Text
-                          className="tech-mono"
-                          strong
-                          style={{ fontSize: 12 }}
-                        >
-                          {previewItem.dayNum
-                            ? `${previewItem.dayNum} 日`
-                            : "—"}
-                        </Text>
-                      </Text>
-                    </Space>
-                  </Space>
-                </div>
-
-                {/* 结构化字段表 */}
-                <Descriptions
-                  size="small"
-                  column={1}
-                  bordered
-                  style={{ marginTop: 4 }}
-                >
-                  {(previewData.date || previewData.endDate) && (
-                    <DescItem label="活动时间">
-                      <Text className="tech-mono" style={{ fontSize: 13 }}>
-                        {previewData.date || "—"}
-                        {previewData.endDate
-                          ? `  ~  ${previewData.endDate}`
-                          : ""}
-                      </Text>
-                    </DescItem>
-                  )}
-                  {previewData.address && (
-                    <DescItem label="活动地址">
-                      {previewData.address}
-                    </DescItem>
-                  )}
-                  {previewData.tel && (
-                    <DescItem label="咨询电话">
-                      <Text className="tech-mono">{previewData.tel}</Text>
-                    </DescItem>
-                  )}
-                  {previewData.totalvotes != null && (
-                    <DescItem label="余票">
-                      <Text
-                        className={
-                          Number(previewData.votes) > 0
-                            ? "tech-num tech-num-green"
-                            : "tech-num tech-num-red"
-                        }
-                        style={{ fontSize: 15 }}
-                      >
-                        {previewData.votes ?? 0}
-                      </Text>
-                      <Text type="secondary" style={{ fontSize: 12 }}>
-                        {" "}
-                        / {previewData.totalvotes}
-                      </Text>
-                      <Text
-                        type="secondary"
-                        style={{ fontSize: 12, marginLeft: 8 }}
-                      >
-                        （剩余 / 总票数）
-                      </Text>
-                    </DescItem>
-                  )}
-                </Descriptions>
-
-                {/* 富文本详情 */}
-                {previewData.content && (
-                  <div>
-                    <div className="preview-section-title">活动详情</div>
-                    <div
-                      className="preview-content-html"
-                      dangerouslySetInnerHTML={{
-                        __html: sanitizeHtml(previewData.content),
-                      }}
-                    />
-                  </div>
-                )}
-
-                {/* 备注 */}
-                {previewData.remarks && (
-                  <Alert
-                    type="warning"
-                    showIcon
-                    message="备注"
-                    description={previewData.remarks}
-                  />
-                )}
-              </Space>
-            )}
-          </Spin>
-        )}
-      </Modal>
-
-      {/* 上下活动导航箭头:用 Portal 渲染到 body,绕开 Modal 的 overflow 裁剪,
-          定位在弹窗左右外缘,垂直对齐到弹窗中心,跟随 dragOffset */}
-      {previewItem &&
-        createPortal(
-          <div
-            style={{
-              position: "fixed",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              pointerEvents: "none",
-              transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)`,
-              zIndex: 1100,
-            }}
-          >
-            <Button
-              className="preview-nav-arrow preview-nav-arrow-left"
-              type="primary"
-              shape="circle"
-              size="large"
-              icon={<LeftOutlined />}
-              onClick={goPrev}
-              disabled={!canNav}
-              aria-label="上一个活动"
-              style={{
-                position: "absolute",
-                left: "calc(15% - 64px)",
-                top: modalHeight ? `calc(130px + ${modalHeight / 2}px)` : "50%",
-                transform: "translateY(-50%)",
-                width: 56,
-                height: 56,
-                fontSize: 22,
-                pointerEvents: "auto",
-                boxShadow: "0 2px 10px rgba(0,0,0,0.18)",
-              }}
-            />
-            <Button
-              className="preview-nav-arrow preview-nav-arrow-right"
-              type="primary"
-              shape="circle"
-              size="large"
-              icon={<RightOutlined />}
-              onClick={goNext}
-              disabled={!canNav}
-              aria-label="下一个活动"
-              style={{
-                position: "absolute",
-                right: "calc(15% - 64px)",
-                top: modalHeight ? `calc(130px + ${modalHeight / 2}px)` : "50%",
-                transform: "translateY(-50%)",
-                width: 56,
-                height: 56,
-                fontSize: 22,
-                pointerEvents: "auto",
-                boxShadow: "0 2px 10px rgba(0,0,0,0.18)",
-              }}
-            />
-          </div>,
-          document.body,
-        )}
     </Card>
   );
 };

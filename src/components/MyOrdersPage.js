@@ -6,6 +6,7 @@ import {
   Checkbox,
   Empty,
   Modal,
+  Popconfirm,
   Space,
   Spin,
   Tag,
@@ -18,8 +19,11 @@ import {
   ClockCircleOutlined,
   DeleteOutlined,
   EnvironmentOutlined,
+  LockOutlined,
+  LockFilled,
   RedoOutlined,
   RollbackOutlined,
+  UnlockOutlined,
 } from "@ant-design/icons";
 import { getMyOrders, postRefund } from "../api/ticket";
 import { parseOrdersHtml } from "../utils/orderParser";
@@ -28,6 +32,7 @@ const { Text, Title } = Typography;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const REFUND_INTERVAL_MS = 2000; // 每张票之间间隔 2s
+const LOCKED_STORAGE_KEY = "my_orders_locked_screenings";
 
 const MyOrdersPage = () => {
   const [loading, setLoading] = useState(false);
@@ -40,6 +45,37 @@ const MyOrdersPage = () => {
   const [refunding, setRefunding] = useState(false);
   // 是否只看包含未验票的订单
   const [unusedOnly, setUnusedOnly] = useState(false);
+  // 是否只看已锁定的场次
+  const [lockedOnly, setLockedOnly] = useState(false);
+  // 锁定的场次 ID 集合(screeningsid):
+  //   防止误退重要的场次订单;锁定的订单在"选择可退场次"时自动排除,checkbox 禁用
+  //   持久化到 localStorage,关闭重开 / 刷新仍生效(以 screeningsid 为 key,跨订单列表稳定)
+  const [lockedScreenings, setLockedScreenings] = useState(() => {
+    try {
+      const raw = localStorage.getItem(LOCKED_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.filter((x) => typeof x === "string" && x !== "")
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        LOCKED_STORAGE_KEY,
+        JSON.stringify(lockedScreenings),
+      );
+    } catch {
+      // quota / 隐私模式等场景下静默忽略
+    }
+  }, [lockedScreenings]);
+  const lockedSet = useMemo(
+    () => new Set(lockedScreenings),
+    [lockedScreenings],
+  );
 
   // 把每个 order 的 tickets 拍平,带 key 便于勾选
   // screeningsid 来自订单级（一个订单 = 一个场次）
@@ -62,10 +98,44 @@ const MyOrdersPage = () => {
 
   const allRefundable = useMemo(
     () =>
-      ticketsByOrder.flatMap((o) =>
-        o.tickets.filter((t) => !t.isUsed),
-      ),
-    [ticketsByOrder],
+      ticketsByOrder
+        // 锁定场次的票不参与"可退"统计 / 顶部全选 / 退票按钮计数
+        .filter((o) => !lockedSet.has(o.screeningsid))
+        .flatMap((o) => o.tickets.filter((t) => !t.isUsed)),
+    [ticketsByOrder, lockedSet],
+  );
+
+  // 切换某个场次的锁定状态。锁定时同步清掉已选中的票 —— 避免
+  // 已勾选的票被突然排除出 allRefundable 但 selectedKeys 还在,造成
+  // "已选 N 张" 看着像可以退,实际锁了退不掉 的困惑
+  const toggleLock = useCallback(
+    (screeningsid) => {
+      if (!screeningsid) return;
+      const isLocking = !lockedSet.has(screeningsid);
+      setLockedScreenings((prev) =>
+        isLocking
+          ? [...prev, screeningsid]
+          : prev.filter((x) => x !== screeningsid),
+      );
+      if (isLocking) {
+        const orderIdx = orders.findIndex(
+          (o) => o.screeningsid === screeningsid,
+        );
+        const group =
+          orderIdx >= 0 ? ticketsByOrder[orderIdx] : null;
+        if (group) {
+          setSelectedKeys((prev) => {
+            let changed = false;
+            const next = new Set(prev);
+            for (const t of group.tickets) {
+              if (next.delete(t.key)) changed = true;
+            }
+            return changed ? next : prev;
+          });
+        }
+      }
+    },
+    [lockedSet, orders, ticketsByOrder],
   );
 
   const selectedTickets = useMemo(
@@ -232,20 +302,29 @@ const MyOrdersPage = () => {
     0,
   );
 
-  // 过滤:仅查看可退场次 + 可退场次靠前
+  // 过滤:仅查看可退场次 + 仅查看锁定场次(可与"可退"叠加) + 锁定场次排后
+  // 可退定义 = 有未验票 AND 未锁定;锁定定义 = screeningsid 在 lockedSet
   const visibleOrders = useMemo(() => {
     const all = orders.map((o, oi) => ({ o, oi }));
-    const filtered = unusedOnly
-      ? all.filter(({ o }) => o.tickets.some((t) => !t.isUsed))
-      : all;
-    // 稳定排序:含可退票的订单排在前面(同组内保持原顺序,JS sort 自 ES2019 起稳定)
+    const isRefundable = (o) =>
+      o.tickets.some((t) => !t.isUsed) &&
+      !lockedSet.has(o.screeningsid);
+    const isLockedOrder = (o) => lockedSet.has(o.screeningsid);
+    let filtered = all;
+    if (unusedOnly) {
+      filtered = filtered.filter(({ o }) => isRefundable(o));
+    }
+    if (lockedOnly) {
+      filtered = filtered.filter(({ o }) => isLockedOrder(o));
+    }
+    // 稳定排序:锁定场次排前,其余按原顺序(可退/已用不再参与排序)
     return [...filtered].sort((a, b) => {
-      const aHas = a.o.tickets.some((t) => !t.isUsed);
-      const bHas = b.o.tickets.some((t) => !t.isUsed);
-      if (aHas === bHas) return 0;
-      return aHas ? -1 : 1;
+      const aLocked = isLockedOrder(a.o);
+      const bLocked = isLockedOrder(b.o);
+      if (aLocked === bLocked) return 0;
+      return aLocked ? -1 : 1;
     });
-  }, [orders, unusedOnly]);
+  }, [orders, unusedOnly, lockedOnly, lockedSet]);
 
   const visibleTotalTickets = visibleOrders.reduce(
     (sum, { o }) => sum + o.tickets.length,
@@ -255,6 +334,11 @@ const MyOrdersPage = () => {
   // 切换过滤时清掉已选,避免引用已隐藏的票
   const toggleUnusedOnly = (checked) => {
     setUnusedOnly(checked);
+    if (checked) setSelectedKeys(new Set());
+  };
+
+  const toggleLockedOnly = (checked) => {
+    setLockedOnly(checked);
     if (checked) setSelectedKeys(new Set());
   };
 
@@ -311,20 +395,35 @@ const MyOrdersPage = () => {
               description={
                 <Space direction="vertical" size={6} align="center">
                   <Text>
-                    {unusedOnly && orders.length > 0
-                      ? "当前过滤下没有可退场次"
-                      : "暂无订单"}
+                    {lockedOnly && orders.length > 0
+                      ? "当前没有锁定的场次"
+                      : unusedOnly && orders.length > 0
+                        ? "当前过滤下没有可退场次"
+                        : "暂无订单"}
                   </Text>
-                  {unusedOnly && orders.length > 0 && (
-                    <Button
-                      size="small"
-                      type="link"
-                      onClick={() => toggleUnusedOnly(false)}
-                    >
-                      关闭「仅查看可退场次」查看全部
-                    </Button>
+                  {(unusedOnly || lockedOnly) && orders.length > 0 && (
+                    <Space size={4}>
+                      {unusedOnly && (
+                        <Button
+                          size="small"
+                          type="link"
+                          onClick={() => toggleUnusedOnly(false)}
+                        >
+                          关闭「仅查看可退场次」
+                        </Button>
+                      )}
+                      {lockedOnly && (
+                        <Button
+                          size="small"
+                          type="link"
+                          onClick={() => toggleLockedOnly(false)}
+                        >
+                          关闭「仅查看锁定场次」
+                        </Button>
+                      )}
+                    </Space>
                   )}
-                  {!unusedOnly && orders.length === 0 && (
+                  {!unusedOnly && !lockedOnly && orders.length === 0 && (
                     <Text type="secondary" style={{ fontSize: 12 }}>
                       完成抢票后会在这里显示
                     </Text>
@@ -390,7 +489,18 @@ const MyOrdersPage = () => {
                       type="secondary"
                       style={{ fontSize: 12, marginLeft: 4 }}
                     >
-                      （可退 {allRefundable.length}）
+                      （可退 {allRefundable.length}
+                      {lockedScreenings.length > 0 && (
+                        <span
+                          style={{
+                            color: "var(--tech-blue)",
+                            marginLeft: 4,
+                          }}
+                        >
+                          · 已锁 {lockedScreenings.length} 场
+                        </span>
+                      )}
+                      ）
                     </Text>
                   )}
                 </Text>
@@ -400,6 +510,26 @@ const MyOrdersPage = () => {
                 onChange={(e) => toggleUnusedOnly(e.target.checked)}
               >
                 仅查看可退场次
+              </Checkbox>
+              <Checkbox
+                checked={lockedOnly}
+                onChange={(e) => toggleLockedOnly(e.target.checked)}
+              >
+                仅查看锁定场次
+                {lockedScreenings.length > 0 && (
+                  <Tag
+                    color="blue"
+                    style={{
+                      marginLeft: 4,
+                      fontSize: 11,
+                      lineHeight: "16px",
+                      padding: "0 6px",
+                      borderRadius: 2,
+                    }}
+                  >
+                    {lockedScreenings.length}
+                  </Tag>
+                )}
               </Checkbox>
               {visibleOrders.length > 0 && allRefundable.length > 0 && (
                 <Checkbox
@@ -425,6 +555,7 @@ const MyOrdersPage = () => {
       {/* 每个订单一张卡片:一行 2 个 */}
       {!loading && !error && visibleOrders.length > 0 && (
         <div
+          className="tech-order-grid"
           style={{
             display: "grid",
             gridTemplateColumns: "1fr 1fr",
@@ -437,7 +568,12 @@ const MyOrdersPage = () => {
             const refundableCount = ticketGroup.tickets.filter(
               (t) => !t.isUsed,
             ).length;
-            const hasRefundable = refundableCount > 0;
+            // 锁定的场次不参与"可退"统计,但票数正常显示(用户仍能看到全貌)
+            const isLocked = lockedSet.has(order.screeningsid);
+            const effectiveRefundableCount = isLocked
+              ? 0
+              : refundableCount;
+            const hasRefundable = effectiveRefundableCount > 0;
             const iconColor = hasRefundable
               ? "var(--tech-blue)"
               : "var(--tech-text-faint)";
@@ -446,10 +582,16 @@ const MyOrdersPage = () => {
                 key={oi}
                 size="small"
                 className={
-                  hasRefundable ? undefined : "my-order-card-used"
+                  isLocked
+                    ? "my-order-card-locked"
+                    : hasRefundable
+                      ? undefined
+                      : "my-order-card-used"
                 }
                 style={{
-                  borderLeft: "3px solid var(--tech-blue)",
+                  borderLeft: isLocked
+                    ? "3px solid var(--tech-blue)"
+                    : "3px solid var(--tech-blue)",
                   borderTop: "1px solid var(--tech-line)",
                   borderRight: "1px solid var(--tech-line)",
                   borderBottom: "1px solid var(--tech-line)",
@@ -490,21 +632,39 @@ const MyOrdersPage = () => {
                       >
                         {order.activity.title || "(未取到活动标题)"}
                       </Title>
-                      {hasRefundable && (
-                        <Tag
-                          color="green"
-                          style={{
-                            margin: 0,
-                            alignSelf: "flex-start",
-                            fontSize: 11,
-                            padding: "0 6px",
-                            lineHeight: "16px",
-                            borderRadius: 2,
-                          }}
-                        >
-                          未使用
-                        </Tag>
-                      )}
+                      <Space size={4} wrap>
+                        {isLocked && (
+                          <Tag
+                            color="blue"
+                            icon={<LockFilled />}
+                            style={{
+                              margin: 0,
+                              alignSelf: "flex-start",
+                              fontSize: 11,
+                              padding: "0 6px",
+                              lineHeight: "16px",
+                              borderRadius: 2,
+                            }}
+                          >
+                            已锁定 · 不参与退票
+                          </Tag>
+                        )}
+                        {!isLocked && hasRefundable && (
+                          <Tag
+                            color="green"
+                            style={{
+                              margin: 0,
+                              alignSelf: "flex-start",
+                              fontSize: 11,
+                              padding: "0 6px",
+                              lineHeight: "16px",
+                              borderRadius: 2,
+                            }}
+                          >
+                            未使用
+                          </Tag>
+                        )}
+                      </Space>
                     </Space>
                   </Space>
                 }
@@ -527,6 +687,38 @@ const MyOrdersPage = () => {
                     <Tag style={{ margin: 0 }}>
                       {ticketGroup.tickets.length} 张票
                     </Tag>
+                    {/* 锁定 / 解锁按钮:
+                        - 已锁定的场次:始终显示解锁按钮(避免票用完后没入口解锁)
+                        - 未锁定的场次:只在有未使用票时显示锁按钮(已用完的票本来就不能退) */}
+                    {isLocked ? (
+                      <Popconfirm
+                        title="确定取消锁定?"
+                        description="取消后该场次的票可重新勾选退订"
+                        okText="取消锁定"
+                        cancelText="再想想"
+                        placement="bottomRight"
+                        onConfirm={() => toggleLock(order.screeningsid)}
+                      >
+                        <Tooltip title="取消锁定(已锁定的场次不参与退票)">
+                          <Button
+                            size="small"
+                            type="primary"
+                            danger
+                            icon={<UnlockOutlined />}
+                          />
+                        </Tooltip>
+                      </Popconfirm>
+                    ) : refundableCount > 0 ? (
+                      <Tooltip title="锁定该场次(防止误退)">
+                        <Button
+                          size="small"
+                          type="text"
+                          icon={<LockOutlined />}
+                          style={{ color: "var(--tech-text-dim)" }}
+                          onClick={() => toggleLock(order.screeningsid)}
+                        />
+                      </Tooltip>
+                    ) : null}
                   </Space>
                 }
               >
@@ -660,7 +852,7 @@ const MyOrdersPage = () => {
                   <thead>
                     <tr>
                       <th style={{ width: 56 }}>
-                        {refundableCount > 0 ? (
+                        {!isLocked && effectiveRefundableCount > 0 ? (
                           <Checkbox
                             checked={isOrderAllSelected(ticketGroup)}
                             indeterminate={isOrderPartialSelected(
@@ -690,7 +882,7 @@ const MyOrdersPage = () => {
                     )}
                     {ticketGroup.tickets.map((t, idx) => {
                       const checked = selectedKeys.has(t.key);
-                      const refundable = !t.isUsed;
+                      const refundable = !t.isUsed && !isLocked;
                       return (
                         <tr
                           key={t.key}

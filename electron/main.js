@@ -25,11 +25,30 @@ const WECHAT_PROXY_PREFIXES = [
 ];
 const BUILD_DIR = path.join(__dirname, '..', 'build');
 const LOG_FILE = path.join(app.getPath('userData'), 'electron.log');
+// 「我的预约」队列的全局持久化文件 —— 独立于 BrowserWindow 的 session 分区,
+// 进程退出 / 关闭窗口再开仍能读回。cookies / 授权码继续走各窗口独立 partition,
+// 避免不同账号串号;只有"我的预约"这种"我自己的"数据才放到 userData 全局文件
+const QUEUES_FILE = path.join(app.getPath('userData'), 'queues.json');
 
 // Windows 通知需要 AppUserModelId 才能显示正确的应用名(否则会变成 "electron.app.xxx"),
 // 必须在 app.whenReady 之前调用 —— 之后调用对 Windows 注册表写不生效
 // macOS / Linux 此设置无害,忽略即可
 app.setAppUserModelId('com.yonyou.ticket-tool');
+
+// 抢票对时间敏感(秒级精度),把渲染进程从各种后台节流里拉出来:
+// - 多桌面场景:窗口在非活动桌面,Chromium 默认会认为"被遮挡"进而节流渲染
+// - 最小化 / 失焦:定时器会被节流到 1Hz
+// - macOS App Nap:系统层把"用户看不到"的 app 整体降速
+// 这些开关必须在 app.whenReady 之前调,合并成下面 4 条;配合 BrowserWindow 的
+// backgroundThrottling:false + package.json 的 NSAppSleepDisabled,可以做到
+// "窗口关着/在 5 号桌面" 也能精确触发抢票
+app.commandLine.appendSwitch('disable-renderer-backgrounding', 'true');
+app.commandLine.appendSwitch('disable-background-timer-throttling', 'true');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows', 'true');
+app.commandLine.appendSwitch(
+  'disable-features',
+  'CalculateNativeWinOcclusion,IntensiveWakeUpThrottling',
+);
 
 // 注入 iframe 头部:把 window.top / window.parent 改成 stub,
 // 避免 hdxgw 登录 JS 调用 top.$('input[name="mobile"]') 这种访问父页面时报错
@@ -125,7 +144,7 @@ function createWindow() {
     minHeight: 720,
     x: Math.round((sw - 1440) / 2) + offset,
     y: Math.round((sh - 900) / 2) + offset,
-    title: `文旅票务 · 抢票终端 · 窗口 ${winIndex}`,
+    title: `北漂的票 · 窗口 ${winIndex}`,
     backgroundColor: '#0a1530',
     autoHideMenuBar: true,
     show: true,
@@ -137,6 +156,9 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       webSecurity: true,
+      // 配合 app.commandLine 的 disable-* 开关,
+      // 关掉 Chromium 自带的"窗口隐藏/失焦就节流"逻辑
+      backgroundThrottling: false,
     },
   });
   log(`window #${winIndex} created, id=${win.id} partition=${partitionName} at ${win.getBounds().x},${win.getBounds().y}`);
@@ -163,6 +185,12 @@ function createWindow() {
   }
 
   win.on('closed', () => {
+    // 窗口关闭时清掉该窗口的 prefocus 定时器,避免关闭窗口后还触发 focus
+    const existing = prefocusTimers.get(win.id);
+    if (existing) {
+      clearTimeout(existing.tid);
+      prefocusTimers.delete(win.id);
+    }
     windows.delete(win);
     log(`window #${winIndex} closed, remaining=${windows.size}`);
   });
@@ -518,6 +546,78 @@ function focusWindowFromEvent(event) {
   return win;
 }
 
+// -------------------- 抢票前 1min 自动抢焦点 --------------------
+// 用户在 macOS 多桌面 / 最小化状态下也能确保看到即将开始的抢票
+// 渲染端每设置一次 qptime 就发一次 IPC,主进程按"最早"原则保留定时器:
+// 同窗口多次 schedulePrefocus,只有最早的 qptime - 60s 那个定时器会真正触发
+const PREFOCUS_LEAD_MS = 60 * 1000; // 抢票前 1 分钟
+const prefocusTimers = new Map(); // windowId → { tid, targetAt }
+
+function schedulePrefocus(event, payload = {}) {
+  try {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || win.isDestroyed()) return;
+    const qptime = Number(payload.qptime);
+    if (!Number.isFinite(qptime) || qptime <= Date.now()) return;
+    const windowId = win.id;
+    const targetAt = qptime - PREFOCUS_LEAD_MS;
+    if (targetAt <= Date.now()) return; // 距抢票不足 1min,不再调度(留给 qptime 到达时的常规流程)
+    // 已有定时器比新的更早 → 保留旧的
+    const existing = prefocusTimers.get(windowId);
+    if (existing && existing.targetAt <= targetAt) return;
+    // 新的更早(或没有旧的) → 替换
+    if (existing) clearTimeout(existing.tid);
+    const delay = targetAt - Date.now();
+    const tid = setTimeout(() => {
+      prefocusTimers.delete(windowId);
+      try {
+        // 1) 弹系统通知(用户即使没在桌面也能看到)
+        if (Notification.isSupported()) {
+          const titleName = String(payload.title || '').trim();
+          const screen = String(payload.screenName || '').trim();
+          // 拼出可识别的活动描述:「活动名 · 场次 · 1 分钟后开始抢票」
+          // 缺哪个就跳过哪个,避免出现 ` · ` 多余的连接符
+          const parts = [];
+          if (titleName) parts.push(titleName);
+          if (screen) parts.push(screen);
+          const subject = parts.length ? parts.join(' · ') : '抢票';
+          const n = new Notification({
+            title: '抢票即将开始',
+            body: `${subject} · 1 分钟后开始抢票`,
+            urgency: 'critical',
+            timeoutType: 'never',
+          });
+          n.on('click', () => focusWindowFromEvent(event));
+          n.show();
+        }
+        // 2) 抢回窗口焦点 + 移到最顶层 + 闪烁
+        focusWindowFromEvent(event);
+        log(`prefocus fired: window #${windowId} qptime=${qptime}`);
+      } catch (e) {
+        log(`prefocus fire error:`, e?.message);
+      }
+    }, delay);
+    prefocusTimers.set(windowId, { tid, targetAt });
+    log(`prefocus scheduled: window #${windowId} targetAt=${new Date(targetAt).toISOString()} delay=${delay}ms`);
+  } catch (e) {
+    log('schedulePrefocus error:', e?.message);
+  }
+}
+
+function cancelPrefocus(event) {
+  try {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || win.isDestroyed()) return;
+    const existing = prefocusTimers.get(win.id);
+    if (existing) {
+      clearTimeout(existing.tid);
+      prefocusTimers.delete(win.id);
+    }
+  } catch (e) {
+    log('cancelPrefocus error:', e?.message);
+  }
+}
+
 function showSystemNotification({ event, payload, logTag, onClick }) {
   try {
     const title = String(payload?.title || '系统通知');
@@ -564,6 +664,133 @@ ipcMain.on('activity-new-listings', (event, payload) => {
       e.sender.send('activity-jump-to-list', payload);
     },
   });
+});
+
+// 抢票前 1min 自动抢焦点(主进程统一调度,避免每个队列各自 setTimeout)
+ipcMain.on('seckill-prefocus', (event, payload) => {
+  schedulePrefocus(event, payload);
+});
+ipcMain.on('seckill-prefocus-cancel', (event) => {
+  cancelPrefocus(event);
+});
+
+// -------------------- 候补命中通知 --------------------
+// 渲染端轮询发现候补场次有余票 → 自动入队 → 发此 IPC;
+// 主进程弹系统通知 + 抢焦点;用户点击通知 → 主进程把 waitlist-jump-to-queue 转发回
+// 对应渲染端(携带 queueId),渲染端切到「我的预约」并高亮该队列
+ipcMain.on('notify-waitlist-available', (event, payload) => {
+  const queueId = String(payload?.queueId || '');
+  showSystemNotification({
+    event,
+    payload: {
+      title: payload?.title || '候补命中',
+      body: payload?.body || '已加入抢票队列',
+    },
+    logTag: 'waitlist-available',
+    onClick: (e) => {
+      e.sender.send('waitlist-jump-to-queue', { queueId });
+    },
+  });
+});
+
+// -------------------- 抢票队列 + 候补队列持久化(按账号隔离) --------------------
+// localStorage 是 per-window 的(每个 BrowserWindow 独立 partition,进程退出后清空),
+// 无法满足"关闭窗口再次进入仍读取上次的预约"的需求。改用 IPC 写到 userData/queues.json。
+// 进一步:多窗口下不同账号登录 → 各自应看到自己的预约,所以文件按 accountId(手机号)
+// 分桶存储,空账号 fallback 到 'default' 槽位。
+//
+// 文件 schema:
+//   新版本:{ queues: { [accountId]: Queue[] }, waitlists: { [accountId]: Waitlist[] } }
+//   旧版本:{ [accountId]: Queue[] }  → 视为 { queues: <旧对象> } 一次性迁移
+//   远古版本:Queue[]                  → 视为 { queues: { default: <数组> } } 一次性迁移
+const QUEUES_SCHEMA_VERSION = 2;
+
+const readQueuesFile = async () => {
+  try {
+    const data = await fs.promises.readFile(QUEUES_FILE, 'utf8');
+    const parsed = JSON.parse(data);
+    return { ok: true, data: parsed };
+  } catch (e) {
+    if (e?.code !== 'ENOENT') log('queues.json read failed:', e?.message);
+    return { ok: false, data: null };
+  }
+};
+
+// 把任何旧 / 新格式统一归一化为新格式。迁移只发生一次,之后文件一律新格式。
+const normalizeQueuesFile = (parsed) => {
+  // 新格式
+  if (
+    typeof parsed === 'object' &&
+    parsed !== null &&
+    !Array.isArray(parsed) &&
+    (parsed.queues !== undefined || parsed.waitlists !== undefined)
+  ) {
+    return {
+      version: QUEUES_SCHEMA_VERSION,
+      queues:
+        typeof parsed.queues === 'object' && parsed.queues !== null
+          ? parsed.queues
+          : {},
+      waitlists:
+        typeof parsed.waitlists === 'object' && parsed.waitlists !== null
+          ? parsed.waitlists
+          : {},
+    };
+  }
+  // 旧格式:{ accountId: Queue[] }
+  if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+    return {
+      version: QUEUES_SCHEMA_VERSION,
+      queues: parsed,
+      waitlists: {},
+    };
+  }
+  // 远古版本:顶层是数组
+  if (Array.isArray(parsed)) {
+    return {
+      version: QUEUES_SCHEMA_VERSION,
+      queues: { default: parsed },
+      waitlists: {},
+    };
+  }
+  return { version: QUEUES_SCHEMA_VERSION, queues: {}, waitlists: {} };
+};
+
+ipcMain.handle('queues-load', async (_event, accountId) => {
+  const key = typeof accountId === 'string' && accountId ? accountId : 'default';
+  const r = await readQueuesFile();
+  if (!r.ok) {
+    return { queues: [], waitlists: [] };
+  }
+  const norm = normalizeQueuesFile(r.data);
+  return {
+    queues: Array.isArray(norm.queues[key]) ? norm.queues[key] : [],
+    waitlists: Array.isArray(norm.waitlists[key]) ? norm.waitlists[key] : [],
+  };
+});
+
+ipcMain.handle('queues-save', async (_event, payload) => {
+  try {
+    const accountId = payload?.accountId;
+    const queues = payload?.queues;
+    const waitlists = payload?.waitlists;
+    const key = typeof accountId === 'string' && accountId ? accountId : 'default';
+    if (!Array.isArray(queues)) {
+      return { ok: false, error: 'queues must be an array' };
+    }
+    const wls = Array.isArray(waitlists) ? waitlists : [];
+    // 读-改-写:把别的账号的桶保留下来,只覆盖当前账号那一桶
+    // (多窗口并发写会 last-write-wins;同账号多窗口目前视为会冲突,后续可加文件锁)
+    const r = await readQueuesFile();
+    const norm = r.ok ? normalizeQueuesFile(r.data) : { queues: {}, waitlists: {} };
+    norm.queues[key] = queues;
+    norm.waitlists[key] = wls;
+    await fs.promises.writeFile(QUEUES_FILE, JSON.stringify(norm), 'utf8');
+    return { ok: true };
+  } catch (e) {
+    log('queues-save failed:', e?.message);
+    return { ok: false, error: e?.message };
+  }
 });
 
 // -------------------- 生命周期 --------------------

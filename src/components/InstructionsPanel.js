@@ -1,9 +1,12 @@
 import React from "react";
 import { Card, Timeline, Typography } from "antd";
 import {
+  BellOutlined,
   CalendarOutlined,
   ClockCircleOutlined,
+  FireOutlined,
   FileTextOutlined,
+  HourglassOutlined,
   KeyOutlined,
   ThunderboltOutlined,
   UnorderedListOutlined,
@@ -149,10 +152,45 @@ const InstructionsPanel = () => {
             弹窗按住<b>标题栏</b>可拖拽到任意位置;切到「我的预约」再回来仍自动重显同一活动
           </Li>
           <Li>
+            弹窗<b>每个页签独立</b>:在「活动列表」打开的活动,切到「热门活动」打开另一个,互不干扰,
+            再切回去各自还原
+          </Li>
+          <Li>
+            弹窗标题里的 <K color="orange">ID xxx</K> <b>点击即可复制</b>,便于贴到「抢票 Tab」手动查询
+          </Li>
+          <Li>
+            月份 / 筛选 / 关键字 / 查询结果会持久化到 <CodeChip>sessionStorage</CodeChip>,
+            刷新页面后日历视图保持原样,弹窗上下活动也跟当前月份走
+          </Li>
+          <Li>
             弹窗内点「<K color="blue">选择场次</K>」创建队列,自动跳到「我的预约」
           </Li>
           <Li>
             场次卡片:选中后<b>边框变粗 + 背景加深(60% 蓝) + 阴影浮起 + 左上角斜三角对号</b>,一眼可辨
+          </Li>
+        </>
+      ),
+    },
+    {
+      dot: <IconDot Icon={FireOutlined} color="var(--tech-blue)" />,
+      content: (
+        <>
+          <SectionTitle>热门活动(<K color="orange">仅管理员</K>)</SectionTitle>
+          <Li>
+            拉取 <CodeChip>activityList/_PUB</CodeChip> 接口的活动列表(每页 <Num>30</Num> 条),
+            仅显示当前账号<b>全部</b>可抢活动,不受月份限制
+          </Li>
+          <Li>
+            同一份数据有<b>模块级缓存</b>:切到其他页签再回来不重拉;点「<K color="blue">刷新</K>」或翻页强制绕过缓存
+          </Li>
+          <Li>
+            卡片展示:<b>标题(单行省略 + 悬浮显示全部)</b> + 活动时间 <CodeChip>startDate ~ endDate</CodeChip> +
+            剩余票数 <CodeChip>votes</CodeChip>(左侧) + <K color="green">在线报名</K> /
+            <K color="red">报名已满</K> 状态标签(右侧)
+          </Li>
+          <Li>
+            点击卡片弹出<b>与「活动列表」相同</b>的详情弹窗,左右箭头按 API 返回顺序翻页,
+            互不干扰(每个 tab 独立一份预览)
           </Li>
         </>
       ),
@@ -214,6 +252,59 @@ const InstructionsPanel = () => {
           </Li>
           <Li>
             <K color="orange">队列一旦创建不可改场次</K>:只能整体删除后重新添加。需要更换场次请用卡片右上角 <K color="red">删除按钮</K>(Popconfirm 确认)
+          </Li>
+        </>
+      ),
+    },
+    {
+      dot: <IconDot Icon={BellOutlined} color="var(--tech-blue)" />,
+      content: (
+        <>
+          <SectionTitle>新增活动通知</SectionTitle>
+          <Li>
+            启动后每 <Num>5</Num> 分钟轮询<b>当月</b>「活动列表」接口,对比上次基线,
+            出现新活动时弹系统通知(标题 + 前 <Num>3</Num> 条活动名)
+          </Li>
+          <Li>
+            首次建立基线 / 启动时 cookies 还没就绪导致的「基线为空」场景,
+            会自动重建基线,<b>不会狂推通知</b>
+          </Li>
+          <Li>
+            点击通知:窗口抢焦点 + 自动跳到「活动列表」对应日期格子,
+            新活动卡片<b>红框 + 「新」角标</b>高亮,看过即消红框
+          </Li>
+          <Li>
+            多窗口场景基线按 <CodeChip>YYYY-M</CodeChip> 单独存,翻历史月份不会污染当月基线
+          </Li>
+        </>
+      ),
+    },
+    {
+      dot: <IconDot Icon={HourglassOutlined} color="var(--tech-orange)" />,
+      content: (
+        <>
+          <SectionTitle>我的候补(<K color="orange">仅管理员</K>)</SectionTitle>
+          <Li>
+            在「选择场次」弹窗,已满场次(<CodeChip>remain ≤ 0</CodeChip>)旁边出现
+            「<K color="blue">加入候补</K>」按钮;点过则变「<K color="green">已加入候补</K>」+ 取消链接
+          </Li>
+          <Li>
+            后台每 <Num>90</Num> 秒对所有候补项轮询一次(去重 contentId,并发 <CodeChip>getScreenList</CodeChip>);
+            检测到余票即自动创建抢票队列(走标准 Step1→Step2→Step3 流程),
+            并弹系统通知:<b>「活动名 · 场次 · 已加入抢票队列」</b>
+          </Li>
+          <Li>
+            通知点击 → 抢焦点 + 切到「我的预约」+ 新队列卡片 <Num>1.5s</Num> 蓝色脉冲高亮
+          </Li>
+          <Li>
+            他用模式下,候补触发的队列会停在 Step2 等待选人,不会自动选人
+          </Li>
+          <Li>
+            接口不再返回该场次 → 标为「<K color="red">场次已下线</K>」,仍可手动取消候补
+          </Li>
+          <Li>
+            候补数据持久化到 <CodeChip>queues.json</CodeChip> 的 <CodeChip>waitlists</CodeChip> 字段,
+            按账号分别存储,关闭 app 后再开仍在
           </Li>
         </>
       ),

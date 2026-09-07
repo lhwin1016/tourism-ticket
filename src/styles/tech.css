@@ -66,6 +66,27 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--tech-text-dim);
 }
 
+/* ---------- Pagination:next/prev 箭头加粗加深,默认太浅看不清 ---------- */
+.ant-pagination .ant-pagination-prev .ant-pagination-item-link,
+.ant-pagination .ant-pagination-next .ant-pagination-item-link,
+.ant-pagination .ant-pagination-jump-prev .ant-pagination-item-link,
+.ant-pagination .ant-pagination-jump-next .ant-pagination-item-link {
+  color: var(--tech-blue) !important;
+  font-weight: 600;
+  background: var(--tech-bg-soft) !important;
+  border-color: var(--tech-line) !important;
+}
+.ant-pagination .ant-pagination-prev:hover .ant-pagination-item-link,
+.ant-pagination .ant-pagination-next:hover .ant-pagination-item-link {
+  color: #ffffff !important;
+  background: var(--tech-blue) !important;
+  border-color: var(--tech-blue) !important;
+}
+.ant-pagination .ant-pagination-disabled .ant-pagination-item-link {
+  color: var(--tech-text-faint) !important;
+  background: transparent !important;
+}
+
 /* ---------- Card ---------- */
 .ant-card {
   background: var(--tech-bg-1) !important;
@@ -618,6 +639,14 @@ code {
 .tech-clickable:hover {
   border-color: var(--tech-blue) !important;
   background: var(--tech-bg-soft) !important;
+}
+
+.tech-title-link {
+  cursor: pointer;
+}
+
+.tech-title-link:hover {
+  text-decoration: underline !important;
 }
 
 .tech-clickable.tech-selected {
@@ -1289,6 +1318,30 @@ pre.tech-json {
   background: #dfe2e8 !important;
 }
 
+/* ---------- 订单卡片网格:每张卡片顶部多 10px 内边距 ---------- */
+.tech-order-grid .ant-card {
+  /* 卡片本身 8px 内边距,让 border 跟内容有视觉间距 */
+  padding: 8px;
+}
+.tech-order-grid .ant-card-body {
+  /* size="small" Card 默认 body 上 padding ≈ 12px,这里在原基础上额外加 10px,
+     避免 Cover + 标题 跟 info bar 挤在一起 */
+  padding-top: 22px !important;
+}
+
+/* ---------- 锁定卡片:淡蓝提示,与全局 tech-blue 主题统一 ---------- */
+.my-order-card-locked.ant-card {
+  background: #e6f4ff !important;
+}
+.my-order-card-locked .my-order-info-bar,
+.my-order-card-locked .my-order-table thead th {
+  background: #bae0ff !important;
+}
+.my-order-card-locked .ant-checkbox-disabled {
+  /* 锁定后该行的 checkbox 不渲染(disabled),保留样式兜底 */
+  opacity: 0.5;
+}
+
 /* ---------- 撒花效果(抢票成功) ---------- */
 .confetti-container {
   position: absolute;
@@ -1332,6 +1385,25 @@ pre.tech-json {
     transform: translate(var(--x, 0), calc(var(--upY, 0) + var(--fallY, 300px)))
       rotate(var(--rot, 360deg));
     opacity: 0;
+  }
+}
+
+/* 候补命中通知点击 → 跳到「我的预约」时高亮目标队列卡(1.5s 蓝色脉冲) */
+.tech-queue-highlight {
+  animation: tech-queue-highlight-pulse 1.5s ease-out 1;
+}
+@keyframes tech-queue-highlight-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(22, 119, 255, 0.55);
+    border-color: var(--tech-blue, #1677ff);
+  }
+  60% {
+    box-shadow: 0 0 0 10px rgba(22, 119, 255, 0);
+    border-color: var(--tech-blue, #1677ff);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(22, 119, 255, 0);
+    border-color: var(--tech-line, #d9d9d9);
   }
 }
 

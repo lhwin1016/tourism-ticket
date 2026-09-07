@@ -6,12 +6,11 @@ import {
   Modal,
   Popconfirm,
   Space,
-  Spin,
   Tag,
   Typography,
 } from "antd";
 import { DeleteOutlined } from "@ant-design/icons";
-import CountdownPanel from "./CountdownPanel";
+import CountdownPanel, { formatQptime } from "./CountdownPanel";
 import Step2PersonalList from "./Step2PersonalList";
 import Step3SubmitOrder from "./Step3SubmitOrder";
 
@@ -66,6 +65,7 @@ const QueueCard = ({
   onProceed,
   onRemove,
   onSeckillSuccess,
+  highlight = false,
 }) => {
   const status = computeQueueStatus(queue, now);
   const hasSelection = !!queue.contentId && !!queue.screenId;
@@ -124,7 +124,22 @@ const QueueCard = ({
     [queue.id, onStep2Confirm],
   );
 
-  const titleContent = (
+  const titleContent = queue.contentId ? (
+    <a
+      href={`https://hdwlszpt.bjhddsj.cn/new-zkdn-vue/PcDetails.html?id=${queue.contentId}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      style={{
+        fontWeight: 600,
+        fontSize: 14,
+        color: "var(--tech-blue)",
+        textDecoration: "none",
+      }}
+      className="tech-title-link"
+    >
+      {queue.title || "新队列(未选活动)"}
+    </a>
+  ) : (
     <Text strong style={{ fontSize: 14 }}>
       {queue.title || "新队列(未选活动)"}
     </Text>
@@ -136,10 +151,9 @@ const QueueCard = ({
         {status.label}
       </Tag>
       <Popconfirm
-        title="删除该队列?"
-        description="将清空该活动的所有流程状态。"
-        okText="删除"
-        cancelText="取消"
+        title="确定取消该活动?"
+        okText="取消活动"
+        cancelText="再想想"
         okButtonProps={{ danger: true }}
         onConfirm={() => onRemove(queue.id)}
       >
@@ -180,6 +194,35 @@ const QueueCard = ({
           }}
         >
           {combined}
+        </span>
+      </div>
+    );
+  };
+
+  // 抢票时间(qptime):倒计时归零的实际时刻,跟场次时间是两个不同的时间概念
+  const renderQptime = () => {
+    if (!queue.qptime || !Number.isFinite(queue.qptime)) return null;
+    return (
+      <div
+        style={{
+          display: "flex",
+          alignItems: "baseline",
+          gap: 16,
+          flexWrap: "wrap",
+        }}
+      >
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          抢票时间：
+        </Text>
+        <span
+          className="tech-mono"
+          style={{
+            fontSize: 14,
+            fontWeight: 600,
+            color: "var(--tech-orange, #fa8c16)",
+          }}
+        >
+          {formatQptime(queue.qptime)}
         </span>
       </div>
     );
@@ -241,6 +284,7 @@ const QueueCard = ({
       title={titleContent}
       extra={extraContent}
       size="small"
+      className={highlight ? "tech-queue-highlight" : undefined}
       headStyle={{ paddingTop: 14 }}
       bodyStyle={{
         display: "flex",
@@ -314,6 +358,7 @@ const QueueCard = ({
 
         {hasSelection && hasPersons && renderSelectedPersons()}
 
+        {renderQptime()}
         {renderCountdown()}
 
         {hasSelection && hasPersons && qptimePassed && (

@@ -5,13 +5,14 @@ import {
   Empty,
   List,
   Modal,
+  Popconfirm,
   Space,
   Spin,
   Tag,
   Typography,
   message,
 } from "antd";
-import { CheckOutlined, ThunderboltOutlined } from "@ant-design/icons";
+import { BellOutlined, CheckOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import { getActivityInfo, getScreenList } from "../api/ticket";
 import { matchCount } from "../utils/remarkParser";
 import CountdownPanel from "./CountdownPanel";
@@ -59,6 +60,11 @@ const SessionSelectDialog = ({
   mode = "self",
   prePickPersons = false,
   initialTitle = "",
+  waitlists = [],
+  onAddWaitlist,
+  onAddActivityWaitlist,
+  onRemoveWaitlist,
+  onJumpToWaitlistTab,
   onClose,
   onConfirm,
 }) => {
@@ -181,6 +187,20 @@ const SessionSelectDialog = ({
     result.name ||
     result.activityName ||
     "";
+  const buttonStatus = String(
+    result.buttonStatus ??
+      result.button_status ??
+      result.buttonstatus ??
+      "",
+  ).toLowerCase();
+  // buttonStatus=full 视为活动级"报名已满",不允许抢票,只能加入候补
+  const activityFull = buttonStatus === "full";
+  // 当前活动是否已在 activity 级候补里
+  const activityInWaitlist = activityFull
+    ? (waitlists || []).some(
+        (w) => String(w.contentId) === String(contentId) && w.kind === "activity",
+      )
+    : false;
   const remarkText =
     result.remark ??
     result.remarks ??
@@ -273,7 +293,38 @@ const SessionSelectDialog = ({
         {titleVal || (step === "users" ? "选择人员" : "选择场次")}
       </span>
       {contentId && (
-        <Text type="secondary" className="tech-mono" style={{ fontSize: 13 }}>
+        <Text
+          type="secondary"
+          className="tech-mono tech-id-copyable"
+          style={{ fontSize: 13, cursor: "pointer" }}
+          onClick={() => {
+            const text = String(contentId);
+            const done = () => message.success(`已复制 ID:${text}`);
+            if (
+              typeof navigator !== "undefined" &&
+              navigator.clipboard?.writeText
+            ) {
+              navigator.clipboard.writeText(text).then(done).catch(() => {
+                // 兜底:execCommand 兼容老浏览器 / 非安全上下文
+                const ta = document.createElement("textarea");
+                ta.value = text;
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.select();
+                try {
+                  document.execCommand("copy");
+                  done();
+                } catch {
+                  message.error("复制失败,请手动选中");
+                } finally {
+                  document.body.removeChild(ta);
+                }
+              });
+            }
+          }}
+          title="点击复制 ID"
+        >
           ID {contentId}
         </Text>
       )}
@@ -293,12 +344,14 @@ const SessionSelectDialog = ({
       key="next"
       type="primary"
       icon={<ThunderboltOutlined />}
-      disabled={!selectedId}
+      disabled={!selectedId || activityFull}
       onClick={handleSessionConfirm}
     >
-      {mode === "other" && prePickPersons
-        ? "下一步：选择人员"
-        : "加入抢票队列"}
+      {activityFull
+        ? "活动已满,无法抢票"
+        : mode === "other" && prePickPersons
+          ? "下一步：选择人员"
+          : "加入抢票队列"}
     </Button>,
   ];
 
@@ -308,73 +361,193 @@ const SessionSelectDialog = ({
       onCancel={onClose}
       title={dialogTitle}
       width={760}
-      style={{ top: 40 }}
+      style={{ top: 24 }}
       footer={step === "users" ? null : sessionFooter}
       destroyOnClose
+      styles={{
+        content: {
+          // 弹窗固定高度 ≈ 窗口高度(上下各留 24px 边距),
+          // 配合 display:flex 让 body 自动填充剩余空间并按需滚动
+          height: "calc(100vh - 48px)",
+          display: "flex",
+          flexDirection: "column",
+        },
+        body: {
+          flex: 1,
+          minHeight: 0,
+          padding: 0,
+          display: "flex",
+          flexDirection: "column",
+        },
+      }}
     >
       {step === "users" && selectedScreen ? (
-        <Step2PersonalList
-          contentId={contentId}
-          screenId={selectedScreen.id}
-          autoSelectAll={false}
-          autoProceed={false}
-          maxPersonCount={Number.isFinite(personCount) ? personCount : null}
-          onConfirm={handleUsersConfirm}
-        />
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflow: "auto",
+          }}
+        >
+          <Step2PersonalList
+            contentId={contentId}
+            screenId={selectedScreen.id}
+            autoSelectAll={false}
+            autoProceed={false}
+            maxPersonCount={Number.isFinite(personCount) ? personCount : null}
+            onConfirm={handleUsersConfirm}
+          />
+        </div>
       ) : (
         <>
           {error && (
-            <Alert
-              type="error"
-              showIcon
-              message="加载失败"
-              description={error}
-              style={{ marginBottom: 12 }}
-            />
+            <div style={{ flexShrink: 0 }}>
+              <Alert
+                type="error"
+                showIcon
+                message="加载失败"
+                description={error}
+              />
+            </div>
           )}
 
-      {/* 倒计时 */}
-      {!loading && qptime && !qptimeLoading && (
-        <div style={{ marginBottom: 12 }}>
+          {/* buttonStatus=full:活动级已满,不允许抢票;提示并提供 activity 级候补入口(仅管理员) */}
+          {activityFull && (onAddActivityWaitlist || onRemoveWaitlist) && (
+            <div style={{ flexShrink: 0 }}>
+              <Alert
+                type="warning"
+                showIcon
+                message="活动报名已满,无法直接抢票"
+                description={
+                  <Space
+                    direction="vertical"
+                    size={6}
+                    style={{ width: "100%" }}
+                  >
+                    <Text style={{ fontSize: 12 }}>
+                      可加入候补中,任意场次有余票时会自动入队并通知
+                    </Text>
+                    <Space wrap>
+                      {activityInWaitlist ? (
+                        <>
+                          <Tag
+                            color="cyan"
+                            icon={<BellOutlined />}
+                            style={{
+                              margin: 0,
+                              cursor: onJumpToWaitlistTab ? "pointer" : "default",
+                            }}
+                            onClick={() => {
+                              if (onJumpToWaitlistTab) {
+                                onJumpToWaitlistTab();
+                                onClose?.();
+                              }
+                            }}
+                          >
+                            已加入候补中
+                          </Tag>
+                          <Popconfirm
+                            title="确定取消该候补?"
+                            okText="取消候补"
+                            cancelText="再想想"
+                            okButtonProps={{ danger: true }}
+                            placement="bottomRight"
+                            onConfirm={() => {
+                              const wl = (waitlists || []).find(
+                                (w) =>
+                                  String(w.contentId) === String(contentId) &&
+                                  w.kind === "activity",
+                              );
+                              if (wl && onRemoveWaitlist) {
+                                onRemoveWaitlist(wl.id);
+                                message.success("已取消候补");
+                              }
+                            }}
+                          >
+                            <Button size="small" type="link" danger>
+                              取消
+                            </Button>
+                          </Popconfirm>
+                        </>
+                      ) : (
+                        <Button
+                          size="small"
+                          icon={<BellOutlined />}
+                          onClick={() => {
+                            if (onAddActivityWaitlist) {
+                              onAddActivityWaitlist({
+                                contentId,
+                                title: titleVal,
+                              });
+                            }
+                          }}
+                        >
+                          加入候补
+                        </Button>
+                      )}
+                    </Space>
+                  </Space>
+                }
+              />
+            </div>
+          )}
+
+      {/* 倒计时(顶部固定,不随场次滚动) */}
+      <div style={{ flexShrink: 0 }}>
+        {!loading && qptime && !qptimeLoading && (
           <CountdownPanel
             qptime={qptime}
             now={now}
             remark={remarkText}
             compact
           />
-        </div>
-      )}
-      {qptimeLoading && !qptime && (
-        <Text
-          type="secondary"
-          style={{ display: "block", marginBottom: 12, fontSize: 12 }}
-        >
-          正在获取抢票时间…
-        </Text>
-      )}
-      {!loading && !qptimeLoading && !qptime && screens.length > 0 && (
-        <Text
-          type="secondary"
-          style={{ display: "block", marginBottom: 12, fontSize: 12 }}
-        >
-          该活动未配置抢票时间，选择场次后即可加入抢票队列
-        </Text>
-      )}
-
-      <Spin spinning={loading}>
-        {!loading && screens.length === 0 && !error && (
-          <Empty description="暂无可用场次" />
         )}
-        {!loading && screens.length > 0 && (
-          <List
-            className="tech-screen-list"
-            dataSource={screens}
-            renderItem={(item) => {
+        {qptimeLoading && !qptime && (
+          <Text
+            type="secondary"
+            style={{ display: "block", fontSize: 12 }}
+          >
+            正在获取抢票时间…
+          </Text>
+        )}
+        {!loading && !qptimeLoading && !qptime && screens.length > 0 && (
+          <Text
+            type="secondary"
+            style={{ display: "block", fontSize: 12 }}
+          >
+            该活动未配置抢票时间，选择场次后即可加入抢票队列
+          </Text>
+        )}
+      </div>
+
+      {/* 场次列表(超出在内部滚动) */}
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflow: "auto",
+        }}
+      >
+        <Spin spinning={loading}>
+          {!loading && screens.length === 0 && !error && (
+            <Empty description="暂无可用场次" />
+          )}
+          {!loading && screens.length > 0 && (
+            <List
+              className="tech-screen-list"
+              dataSource={screens}
+              renderItem={(item) => {
               const selected = item.id === selectedId;
-              const remain = item.totalvotes - item.votes;
+              const remain = item.votes;
               const full = remain <= 0;
               const roomVal = item.roomname || result.roomname || result.roomName || result.room || result.hall || result.venue || "";
               const cardClass = `tech-clickable${selected ? " tech-selected" : ""}${waitingForQptime && !readyToGrab ? " tech-waiting" : ""}`;
+              // 当前场次是否已在候补
+              const inWaitlist = (waitlists || []).some(
+                (w) =>
+                  String(w.contentId) === String(contentId) &&
+                  String(w.screenId) === String(item.id),
+              );
               return (
                 <List.Item>
                   <div
@@ -513,7 +686,7 @@ const SessionSelectDialog = ({
                           style={{ flexShrink: 0 }}
                         >
                           <Field label="已报/总数：" accent>
-                            {item.votes} / {item.totalvotes}
+                            {item.totalvotes - item.votes} / {item.totalvotes}
                           </Field>
                           <Field label="剩余：">
                             <Tag
@@ -525,6 +698,85 @@ const SessionSelectDialog = ({
                           </Field>
                         </Space>
                       </div>
+
+                      {/* 第三行:已满场次的候补入口(阻止冒泡,不影响选场次) */}
+                      {full && (onAddWaitlist || onRemoveWaitlist) && (
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "flex-end",
+                            alignItems: "center",
+                            gap: 8,
+                            width: "100%",
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {inWaitlist ? (
+                            <Space size={6}>
+                              <Tag
+                                color="cyan"
+                                icon={<BellOutlined />}
+                                style={{
+                                  margin: 0,
+                                  cursor: onJumpToWaitlistTab ? "pointer" : "default",
+                                }}
+                                onClick={() => {
+                                  if (onJumpToWaitlistTab) {
+                                    onJumpToWaitlistTab();
+                                    onClose?.();
+                                  }
+                                }}
+                              >
+                                已加入候补中
+                              </Tag>
+                              <Popconfirm
+                                title="确定取消该候补?"
+                                okText="取消候补"
+                                cancelText="再想想"
+                                okButtonProps={{ danger: true }}
+                                placement="bottomRight"
+                                onConfirm={() => {
+                                  const wl = (waitlists || []).find(
+                                    (w) =>
+                                      String(w.contentId) === String(contentId) &&
+                                      String(w.screenId) === String(item.id),
+                                  );
+                                  if (wl && onRemoveWaitlist) {
+                                    onRemoveWaitlist(wl.id);
+                                    message.success(
+                                      `已取消候补 · ${item.name}`,
+                                    );
+                                  }
+                                }}
+                              >
+                                <Button size="small" type="link" danger>
+                                  取消
+                                </Button>
+                              </Popconfirm>
+                            </Space>
+                          ) : (
+                            <Button
+                              size="small"
+                              type="default"
+                              icon={<BellOutlined />}
+                              onClick={() => {
+                                if (onAddWaitlist) {
+                                  onAddWaitlist({
+                                    contentId,
+                                    title: titleVal,
+                                    screenId: item.id,
+                                    screenName: item.name,
+                                    screenDate: item.date || "",
+                                    screenStartTime: item.startTime || "",
+                                  });
+                                }
+                              }}
+                            >
+                              加入候补
+                            </Button>
+                          )}
+                        </div>
+                      )}
                     </Space>
                   </div>
                 </List.Item>
@@ -533,6 +785,7 @@ const SessionSelectDialog = ({
           />
         )}
         </Spin>
+      </div>
         </>
       )}
     </Modal>

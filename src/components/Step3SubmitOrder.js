@@ -19,7 +19,14 @@ import Confetti from "./Confetti";
 
 const { Text, Title } = Typography;
 
-const MAX_RETRY_ATTEMPTS = 15;
+const formatTimestamp = (ts) => {
+  const d = new Date(ts);
+  if (!Number.isFinite(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+};
+
+const MAX_RETRY_ATTEMPTS = 5;
 
 const SuccessModal = ({ result, payload, selectedUsers, onClose }) => {
   return (
@@ -147,9 +154,29 @@ const ErrorModal = ({ result, onClose }) => (
       showIcon
       message="错误信息"
       description={
-        <Text className="tech-mono" style={{ fontSize: 13 }}>
-          {result?.message || "未知错误，请稍后重试"}
-        </Text>
+        <Space direction="vertical" size={6} style={{ width: "100%" }}>
+          <Text className="tech-mono" style={{ fontSize: 13 }}>
+            {result?.message || "未知错误，请稍后重试"}
+          </Text>
+          {result?.startedAt && (
+            <Text
+              type="secondary"
+              className="tech-mono"
+              style={{ fontSize: 12 }}
+            >
+              开始提交时间: {formatTimestamp(result.startedAt)}
+            </Text>
+          )}
+          {result?.failedAt && (
+            <Text
+              type="secondary"
+              className="tech-mono"
+              style={{ fontSize: 12 }}
+            >
+              失败时间: {formatTimestamp(result.failedAt)}
+            </Text>
+          )}
+        </Space>
       }
     />
   </Space>
@@ -198,6 +225,7 @@ const Step3SubmitOrder = ({
     setRetryCount(0);
     stopRef.current = false;
 
+    const startedAt = Date.now();
     let lastResult = null;
     let success = false;
     let stopped = false;
@@ -259,7 +287,13 @@ const Step3SubmitOrder = ({
         };
       }
 
-      setResult(lastResult || { success: false, message: "未知错误" });
+      setResult({
+        ...(lastResult || { success: false, message: "未知错误" }),
+        // 开始时间:进 handleSubmit 那一刻打点,后续每次重试共用同一个 startedAt
+        startedAt,
+        // 失败时间:最终落盘 result 的时刻(最后一次尝试结束 / 用户停止重试)
+        failedAt: Date.now(),
+      });
       setResultModalOpen(true);
     } finally {
       setSubmitting(false);
@@ -300,13 +334,33 @@ const Step3SubmitOrder = ({
           showIcon
           style={{ marginBottom: 16 }}
           message={
-            <Space>
-              <Text strong className="tech-mono">
-                {result.success ? "✓ 最近一次提交成功" : "✗ 最近一次提交失败"}
-              </Text>
-              {result.message && (
-                <Text className="tech-mono" style={{ fontSize: 13 }}>
-                  {result.message}
+            <Space direction="vertical" size={2} style={{ width: "100%" }}>
+              <Space wrap>
+                <Text strong className="tech-mono">
+                  {result.success ? "✓ 最近一次提交成功" : "✗ 最近一次提交失败"}
+                </Text>
+                {result.message && (
+                  <Text className="tech-mono" style={{ fontSize: 13 }}>
+                    {result.message}
+                  </Text>
+                )}
+              </Space>
+              {!result.success && result.startedAt && (
+                <Text
+                  type="secondary"
+                  className="tech-mono"
+                  style={{ fontSize: 12 }}
+                >
+                  开始提交时间: {formatTimestamp(result.startedAt)}
+                </Text>
+              )}
+              {!result.success && result.failedAt && (
+                <Text
+                  type="secondary"
+                  className="tech-mono"
+                  style={{ fontSize: 12 }}
+                >
+                  失败时间: {formatTimestamp(result.failedAt)}
                 </Text>
               )}
             </Space>

@@ -450,7 +450,7 @@ const Step1ScreenList = ({
             dataSource={list}
             renderItem={(item) => {
               const selected = item.id === selectedId;
-              const remain = item.totalvotes - item.votes;
+              const remain = item.votes;
               const full = remain <= 0;
               const readyToGrab = qptime !== null && qptime <= Date.now();
               // 优先用 item 自带的 title/roomname，否则用 activity 级（来自 activityInfo 接口）
@@ -548,7 +548,7 @@ const Step1ScreenList = ({
                         <Field label="日期：">{item.date || "-"}</Field>
                         <Field label="开始：">{item.startTime || "-"}</Field>
                         <Field label="已报/总数：" accent>
-                          {item.votes} / {item.totalvotes}
+                          {item.totalvotes - item.votes} / {item.totalvotes}
                         </Field>
                         <Field label="剩余：">
                           <Tag

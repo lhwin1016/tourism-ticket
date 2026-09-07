@@ -42,6 +42,32 @@ export const getActivityInfo = (contentId) => {
   });
 };
 
+// 热门活动列表:GET /hdggwh-os/content/activity/activityList/_PUB
+// 默认查询参数: type=0&timeGroup=0&issign=0&people=0&process=0&hot=0&rem=false
+//   &perfseason=0&cycle=0&areaid=0&from=p&orderby=new
+// 返回 { total, current, records: Activity[] },records 内含 contentId / title / ...
+// pageSize 默认 30
+export const getActivityList = ({ pageNo = 1, pageSize = 30 } = {}) => {
+  return client.get(`${BASE}/content/activity/activityList/_PUB`, {
+    params: {
+      type: 0,
+      timeGroup: 0,
+      issign: 0,
+      people: 0,
+      process: 0,
+      hot: 0,
+      rem: "false",
+      perfseason: 0,
+      cycle: 0,
+      areaid: 0,
+      from: "p",
+      orderby: "new",
+      pageNo,
+      pageSize,
+    },
+  });
+};
+
 export const getPersonalList = (contentId, screenId, { signal } = {}) => {
   return client.get(`${BASE}/content/activity/personalList`, {
     params: { contentId: String(contentId ?? ""), screenId: String(screenId ?? "") },
