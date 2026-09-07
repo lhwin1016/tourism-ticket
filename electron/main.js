@@ -5,7 +5,6 @@ const http = require('http');
 const https = require('https');
 const zlib = require('zlib');
 const { URL } = require('url');
-const { randomUUID } = require('crypto');
 const isDev = !app.isPackaged;
 
 const BACKEND_HOST = 'hdwlszpt.bjhddsj.cn';
@@ -129,13 +128,13 @@ function createWindow() {
   const display = screen.getPrimaryDisplay();
   const { width: sw, height: sh } = display.workAreaSize;
 
-  // 每个窗口独立的 session 分区(UUID 命名)→ cookies / localStorage / cache 全部隔离,
-  // 不同窗口可以同时登录不同账号 / 各自激活各自的授权码
-  // 不带 persist: 前缀 → 进程退出后数据清空,避免上次残留账号串号
-  const partitionName = `win-${randomUUID()}`;
   // 窗口位置错开,避免完全重叠在一起
   const offset = windows.size * 30;
   const winIndex = windows.size + 1;
+  // 每个窗口独立的 session 分区(winIndex 编号)→ cookies / localStorage / cache 全部隔离,
+  // 不同窗口可以同时登录不同账号 / 各自激活各自的授权码
+  // 加 persist: 前缀 → partition 持久化到磁盘,关 app 重开同一窗口号仍能恢复登录态
+  const partitionName = `persist:win-${winIndex}`;
 
   const win = new BrowserWindow({
     width: 1440,
@@ -184,6 +183,27 @@ function createWindow() {
       });
   }
 
+  let isFlushingClose = false; // 防止 win.close() 递归触发
+  win.on('close', (event) => {
+    if (isFlushingClose) return; // 已经走完 flush 流程,允许真关闭
+    if (win.isDestroyed()) return;
+    const wc = win.webContents;
+    if (!wc || wc.isDestroyed()) return;
+    // 给渲染端一次机会把内存里的队列 / 候补写到磁盘
+    event.preventDefault();
+    isFlushingClose = true;
+    try {
+      wc.send('app-before-close');
+    } catch (e) {
+      log(`window #${winIndex} pre-close notify failed:`, e?.message);
+    }
+    // 兜底超时:即使渲染端不响应,1500ms 后也强制关闭,避免卡住
+    setTimeout(() => {
+      if (!win.isDestroyed()) {
+        try { win.destroy(); } catch {}
+      }
+    }, 1500);
+  });
   win.on('closed', () => {
     // 窗口关闭时清掉该窗口的 prefocus 定时器,避免关闭窗口后还触发 focus
     const existing = prefocusTimers.get(win.id);
@@ -672,6 +692,19 @@ ipcMain.on('seckill-prefocus', (event, payload) => {
 });
 ipcMain.on('seckill-prefocus-cancel', (event) => {
   cancelPrefocus(event);
+});
+
+// 渲染端 flush 完队列/候补后回 ack,主进程收到后真正 destroy 窗口
+// (没有 ack 的兜底:win.on('close') 里 1500ms 超时也会强制 destroy)
+ipcMain.on('app-before-close-ack', (event) => {
+  try {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win && !win.isDestroyed()) {
+      win.destroy();
+    }
+  } catch (e) {
+    log('app-before-close-ack destroy failed:', e?.message);
+  }
 });
 
 // -------------------- 候补命中通知 --------------------

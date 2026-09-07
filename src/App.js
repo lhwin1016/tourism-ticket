@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   Button,
   Card,
@@ -473,7 +473,17 @@ const App = () => {
       queuesLoadedRef.current = true;
       return undefined;
     }
-    const newKey = accountId || "default";
+    // userInfo 没拿到 mobile(微信登录 / 服务端没返 mobile / 还在异步刷新中) →
+    // 不读盘也不写盘,避免污染 default 桶。
+    // 之前会把"未识别账号"的数据 fallback 到 default,导致不同账号的数据混到 default,
+    // 用户后续登录别的账号(拿到 mobile)load 自己桶时,内存仍保留 default 桶的内容 → 显示错乱。
+    // 现在的策略:userInfo 没就绪 → 内存里已有/将有的数据不持久化,登录成功后再读自己的桶。
+    if (!accountId) {
+      lastLoadedAccountIdRef.current = null;
+      // loadRef 不置 true,这样 save effect 不会因为空 key 把内存数据写到 default 桶
+      return undefined;
+    }
+    const newKey = accountId;
     let cancelled = false;
     (async () => {
       try {
@@ -562,6 +572,57 @@ const App = () => {
     window.electronEnv.saveQueues(key, queues, waitlists).catch((err) => {
       console.warn("[App] saveQueues failed:", err?.message);
     });
+  }, [queues, waitlists, isElectron]);
+
+  // 窗口关闭 / 刷新前强制 save 一次(useEffect 可能在 unmount 之前没机会跑完,
+  // 比如用户在浏览器关闭按钮按下后到 React unmount 之间没触发依赖变更)。
+  // beforeunload + pagehide 双保险:macOS 红黄绿关闭按钮触发 beforeunload,
+  // 浏览器进程被 kill 时触发 pagehide,Web 端也走同一 hook
+  useEffect(() => {
+    if (!isElectron) return undefined;
+    if (typeof window.electronEnv?.saveQueues !== "function") return undefined;
+    const flush = () => {
+      if (!queuesLoadedRef.current) return;
+      const key = lastLoadedAccountIdRef.current;
+      if (key === null) return;
+      // sendSync 不存在 → 用 invoke + 不 await,主进程在关闭前会尽量处理;
+      // 主要目的:把"队列刚变化还没跑 useEffect"的尾巴打掉
+      try {
+        window.electronEnv.saveQueues(key, queues, waitlists);
+      } catch (e) {
+        console.warn("[App] saveQueues (flush) failed:", e?.message);
+      }
+    };
+    window.addEventListener("beforeunload", flush);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [queues, waitlists, isElectron]);
+
+  // Electron 关闭窗口前:主进程 webContents.send('app-before-close') 通知渲染端,
+  // 渲染端 flush 队列到磁盘(saveQueues 是 invoke promise,要 await),再 ackClose
+  // 让主进程 destroy 窗口。主进程有 1500ms 超时兜底,不会卡住关窗
+  useEffect(() => {
+    if (!isElectron) return undefined;
+    if (typeof window.electronEnv?.onBeforeClose !== "function") return undefined;
+    const off = window.electronEnv.onBeforeClose(() => {
+      const doFlush = async () => {
+        if (!queuesLoadedRef.current) return;
+        const key = lastLoadedAccountIdRef.current;
+        if (key === null) return;
+        try {
+          await window.electronEnv.saveQueues(key, queues, waitlists);
+        } catch (e) {
+          console.warn("[App] saveQueues (before-close) failed:", e?.message);
+        } finally {
+          try { window.electronEnv.ackClose?.(); } catch {}
+        }
+      };
+      doFlush();
+    });
+    return () => { try { off?.(); } catch {} };
   }, [queues, waitlists, isElectron]);
 
   // 全局 1Hz 时钟,所有 CountdownPanel 共用
@@ -1444,6 +1505,43 @@ const siblingItems = tabItemsByTab[activeTab] || [];
       },
     [proceedToNextStep],
   );
+
+  // 抢票前 1min 推送:监听 queues 变化,把"最早 qptime"重新同步给主进程调度。
+  // 单 Step1 设置路径(line 1422)只在新建/重选时触发一次,队列从磁盘恢复 / App 重启
+  // 不会重新跑 Step1 → 漏调度。这里兜底:任何 qptime 变化都按"最早"原则重发一次,
+  // 主进程 setPrefocus 内部已有"更早替换、更晚忽略"的去重逻辑,不会重复弹
+  const earliestQptimeKey = useMemo(() => {
+    let ts = null;
+    let title = "";
+    let screenName = "";
+    const cutoff = Date.now() + 60 * 1000;
+    for (const q of queues) {
+      if (!Number.isFinite(q.qptime) || q.qptime <= cutoff) continue;
+      if (ts === null || q.qptime < ts) {
+        ts = q.qptime;
+        title = q.title || "";
+        screenName = q.screenName || "";
+      }
+    }
+    return ts === null ? null : `${ts}|${title}|${screenName}`;
+  }, [queues]);
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      !window.electronEnv?.schedulePrefocus
+    ) {
+      return;
+    }
+    if (!earliestQptimeKey) return;
+    const [tsStr, title, screenName] = earliestQptimeKey.split("|");
+    const ts = Number(tsStr);
+    if (!Number.isFinite(ts)) return;
+    window.electronEnv.schedulePrefocus({
+      qptime: ts,
+      title: title || "",
+      screenName: screenName || "",
+    });
+  }, [earliestQptimeKey]);
 
   // 热门活动 → 活动详情预览弹窗中的「选择场次」按钮 → 走标准场次选择弹窗
   const handleActivityPick = ({ contentId, title }) => {

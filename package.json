@@ -1,6 +1,6 @@
 {
   "name": "ticket-tool",
-  "version": "0.1.21",
+  "version": "0.1.23",
   "private": true,
   "description": "北漂的票 (Electron 桌面客户端)",
   "main": "electron/main.js",

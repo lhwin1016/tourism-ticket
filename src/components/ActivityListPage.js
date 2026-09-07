@@ -149,6 +149,20 @@ const ActivityListPage = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listRefreshTick]);
 
+  // App 端点击通知时设了 pendingPreviewCid,期望拉完列表后自动打开对应活动预览。
+  // 拉完后(queriedMonth + items 就绪)若 cid 在 items 里就调 setPreviewItem 弹窗,
+  // 并通知 App 清掉 pending,避免下次切月 / 翻页时旧 cid 误触发
+  useEffect(() => {
+    if (!pendingPreviewCid || !queriedMonth) return;
+    const found = items.find(
+      (it) => it && String(it.contentId ?? "") === String(pendingPreviewCid),
+    );
+    if (!found) return;
+    setPreviewItem(found);
+    onPendingPreviewConsumed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingPreviewCid, queriedMonth, items]);
+
   // 过滤单条活动（用于筛选按钮 + 日历 cell 渲染）
   const passesDayFilter = (it, y, m) => {
     if (dayFilter === "all") return true;

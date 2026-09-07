@@ -63,4 +63,20 @@ contextBridge.exposeInMainWorld('electronEnv', {
   schedulePrefocus: (payload) =>
     ipcRenderer.send('seckill-prefocus', payload || {}),
   cancelPrefocus: () => ipcRenderer.send('seckill-prefocus-cancel'),
+  // 主进程 → 渲染端:窗口关闭前的最后一次 save 机会
+  // 渲染端在 callback 内完成 flush,然后用 ackClose() 通知主进程允许 destroy
+  // ackClose 配套:把 ipcRenderer.send 包一层,让渲染端能主动发回 ack
+  ackClose: () => ipcRenderer.send('app-before-close-ack'),
+  onBeforeClose: (callback) => {
+    const handler = () => {
+      try {
+        callback?.();
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.error('[preload] onBeforeClose callback threw:', e);
+      }
+    };
+    ipcRenderer.on('app-before-close', handler);
+    return () => ipcRenderer.removeListener('app-before-close', handler);
+  },
 });
